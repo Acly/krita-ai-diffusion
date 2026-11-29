@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 from PyQt5.QtNetwork import QNetworkRequest
+from PyQt5.QtWidgets import QMessageBox
 
 from ai_diffusion import media_storage, util
 from ai_diffusion.backend import civitai
@@ -148,12 +149,14 @@ def test_network_requests_never_use_or_save_disk_cache():
     )
 
 
-def test_external_server_is_denied_without_explicit_acceptance(media):
+def test_external_server_is_denied_without_explicit_acceptance(media, monkeypatch):
+    monkeypatch.setattr(QMessageBox, "question", lambda *_: QMessageBox.No)
     with pytest.raises(util.PluginError, match="not approved"):
         media.require_external_acceptance("http://external-server")
 
 
-def test_custom_workflow_is_denied_without_explicit_acceptance(media):
+def test_custom_workflow_is_denied_without_explicit_acceptance(media, monkeypatch):
+    monkeypatch.setattr(QMessageBox, "question", lambda *_: QMessageBox.No)
     with pytest.raises(util.PluginError, match="not approved"):
         media.require_workflow_acceptance({"1": {"class_type": "SaveImage"}})
 

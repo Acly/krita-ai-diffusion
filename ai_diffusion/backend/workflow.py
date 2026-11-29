@@ -2081,17 +2081,11 @@ def prepare(
     if is_moss_pose:
         if not supports_moss_pose(style, models):
             raise ValueError(_("Install MOSS Image SFT and its Pose Studio adapter."))
-        if (
-            fast_preview
-            or kind not in (WorkflowKind.generate, WorkflowKind.refine)
-            or mask is not None
-        ):
-            raise ValueError(_("MOSS Pose Studio requires a full-frame job."))
+        if kind is not WorkflowKind.generate or mask is not None or cond.edit_reference:
+            raise ValueError(_("MOSS Pose Studio requires full-frame generation."))
         if cond.control or cond.regions or moss_layout.has_boxes(cond.positive):
             raise ValueError(
-                _(
-                    "MOSS Pose Studio uses the pose and, in Edit mode, the source image. Clear extra controls and Prompt Boxes."
-                )
+                _("MOSS Pose Studio requires clearing extra controls and Prompt Boxes.")
             )
         adapter = next(name for name in models.loras if _is_moss_pose_lora(name))
         i.models.loras = [
@@ -2755,23 +2749,15 @@ def moss_pose_studio(w: ComfyWorkflow, i: WorkflowInput, models: ClientModels):
         "image_strength": 1.0,
     }
     positive = merge_prompt(cond.positive, cond.style, cond.language)
-    if i.kind is WorkflowKind.refine:
-        source = ensure(ensure(i.images).initial_image)
-        inputs["images.image_1"] = w.scale_image(w.load_image(source), extent.initial)
-        instruction = (
-            "Repose the subject in Picture 2 to match the body pose in Picture 1. "
-            "Preserve the subject's identity, appearance, and outfit from Picture 2. "
-            "Use Picture 1 only as a pose guide."
-        )
-        positive = f"{instruction}\n\n{positive}".strip() if positive else instruction
     negative = merge_prompt(cond.negative, "", cond.language)
+    positive_cond = w.add(
+        "TextEncodeMOSSImageEdit",
+        1,
+        prompt=w.translate(positive) if cond.language and cond.positive else positive,
+        **inputs,
+    )
     conditioning = ConditioningOutput(
-        w.add(
-            "TextEncodeMOSSImageEdit",
-            1,
-            prompt=w.translate(positive) if cond.language and cond.positive else positive,
-            **inputs,
-        ),
+        positive_cond,
         w.add(
             "TextEncodeMOSSImageEdit",
             1,

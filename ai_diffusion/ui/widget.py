@@ -4,7 +4,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, ClassVar, cast
 
 from krita import Krita
-from PyQt5.QtCore import QEvent, QMetaObject, QSize, Qt, QTimer, QUrl, pyqtSignal
+from PyQt5.QtCore import QEvent, QMetaObject, QSize, Qt, QTimer, QUrl, pyqtSignal, pyqtSlot
 from PyQt5.QtGui import (
     QCloseEvent,
     QColor,
@@ -18,6 +18,7 @@ from PyQt5.QtGui import (
     QPainter,
     QPaintEvent,
     QPalette,
+    QShowEvent,
     QSyntaxHighlighter,
     QTextCharFormat,
     QTextCursor,
@@ -105,6 +106,18 @@ def wildcard_combination_count(model: DocumentModel) -> int:
     return min(product, 1000)
 
 
+class SeedSpinBox(QDoubleSpinBox):
+    def __init__(self, parent: QWidget):
+        super().__init__(parent)
+        self.setDecimals(0)
+        self.setRange(0, 2**32 - 1)
+
+    @pyqtSlot()
+    def update_seed(self):
+        # Read the full seed from the model because the signal carries a signed int.
+        self.setValue(cast(DocumentModel, self.sender()).seed)
+
+
 class QueuePopup(QMenu):
     _model: DocumentModel
     _connections: list[QMetaObject.Connection]
@@ -173,12 +186,9 @@ class QueuePopup(QMenu):
 
         self._seed_label = QLabel(_("Seed"), self)
         self._layout.addWidget(self._seed_label, 2, 0)
-        self._seed_input = QDoubleSpinBox(self)
+        self._seed_input = SeedSpinBox(self)
         self._seed_check = QCheckBox(self)
         self._seed_check.setText(_("Fixed"))
-        self._seed_input.setMinimum(0)
-        self._seed_input.setMaximum(2**32 - 1)
-        self._seed_input.setDecimals(0)
         self._seed_input.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         self._seed_input.setToolTip(
             _(
@@ -230,7 +240,6 @@ class QueuePopup(QMenu):
         live_resolution_layout.addWidget(self._live_resolution_display)
         self._layout.addWidget(self._live_resolution_label, 4, 0)
         self._layout.addLayout(live_resolution_layout, 4, 1)
-        self.aboutToShow.connect(self._update_live_resolution)
 
         enqueue_label = QLabel(_("Enqueue"), self)
         self._queue_mode_combo = QComboBox(self)
@@ -278,7 +287,7 @@ class QueuePopup(QMenu):
         self._layout.addWidget(memory_label, 7, 0)
         self._layout.addLayout(unload_layout, 7, 1)
 
-        self._model = root.active_model
+        self.model = root.active_model
 
     def _update_seed_input_enabled(self, *_args):
         enabled = self._model.fixed_seed or self._model.seed_increment
@@ -301,10 +310,10 @@ class QueuePopup(QMenu):
         self._batch_spinbox.setValue(model.batch_count)
         self._connections = [
             bind(model, "batch_count", self._batch_slider, "value"),
-            model.batch_count_changed.connect(lambda v: self._batch_spinbox.setValue(v)),
-            self._batch_spinbox.valueChanged.connect(lambda v: self._batch_slider.setValue(v)),
-            self._batch_slider.valueChanged.connect(lambda v: self._batch_spinbox.setValue(v)),
-            model.seed_changed.connect(lambda: self._seed_input.setValue(self._model.seed)),
+            model.batch_count_changed.connect(self._batch_spinbox.setValue),
+            self._batch_spinbox.valueChanged.connect(self._batch_slider.setValue),
+            self._batch_slider.valueChanged.connect(self._batch_spinbox.setValue),
+            model.seed_changed.connect(self._seed_input.update_seed),
             self._seed_input.valueChanged.connect(lambda v: setattr(self._model, "seed", int(v))),
             bind(model, "fixed_seed", self._seed_check, "checked", Bind.one_way),
             self._seed_check.toggled.connect(lambda v: setattr(self._model, "fixed_seed", v)),
@@ -317,10 +326,14 @@ class QueuePopup(QMenu):
             model.live_generation.is_active_changed.connect(self._update_seed_input_enabled),
             self._randomize_seed.clicked.connect(model.generate_seed),
             model.resolution_multiplier_changed.connect(self._update_resolution_multiplier),
+            model.style_changed.connect(self._update_live_resolution),
+            model.edit_mode_changed.connect(self._update_live_resolution),
+            model.workspace_changed.connect(self._update_live_resolution),
             bind_combo(model, "queue_mode", self._queue_mode_combo),
             model.jobs.count_changed.connect(self._update_job_count),
         ]
         self._update_resolution_multiplier()
+        self._update_live_resolution()
         self._update_job_count()
 
     def _create_cancel_button(self, name: str, action: Callable[[], None]):
@@ -356,7 +369,8 @@ class QueuePopup(QMenu):
         self._vram_bar.setValue(round(used / total * 1000))
         self._vram_bar.setFormat(f"VRAM {used / gb:.1f} / {total / gb:.1f} GB")
 
-    def showEvent(self, a0):
+    def showEvent(self, a0: QShowEvent | None) -> None:
+        self._update_live_resolution()
         super().showEvent(a0)
         root.connection.update_vram()
 

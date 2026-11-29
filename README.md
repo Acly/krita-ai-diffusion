@@ -19,7 +19,7 @@ and outpainting are available separately, depending on the model.
 | Model | Generation | Editing | Pose Studio | Live Generation | Make POVs | LoRAs |
 | --- | --- | --- | --- | --- | --- | --- |
 | **[Krea 2](#generate-or-edit-with-krea-2)** | Turbo | Identity Edit V2 and General Edit V2, with up to two input images | [3D pose and camera](#guide-the-pose-and-camera) | Turbo generation and editing, two steps with the Live adapter | [Six landscape or five portrait views](#make-povs) with Turbo | Krea 2 LoRAs, including tagged LoRAs in Make POVs |
-| **MOSS Image** | Text-to-image with optional prompt boxes | Source image and up to three extra references, with selection and prompt-box edits | Experimental full-frame generation and editing with SFT and the OpenPose adapter | SFT generation in three steps with the Live adapter, editing in ten steps with the Edit LoRA | — | MOSS Image LoRAs, including the Edit LoRA required for editing |
+| **MOSS Image** | Text-to-image with optional prompt boxes | Source image and up to three extra references, with selection and prompt-box edits | Full-frame generation with SFT and the OpenPose adapter | SFT generation in three steps with the Live adapter, editing in ten steps with the Edit LoRA | — | MOSS Image LoRAs, including the Edit LoRA required for editing |
 | **[MiniMax H3 Image](docs/MINIMAX-H3-IMAGE.md)** | Standard and experimental two-step pDMD | Edit a source image or a Krita selection | [3D pose and camera](#guide-the-pose-and-camera) | Experimental two-step pDMD generation and editing | [Six horizontal or five vertical views](#make-povs) with Standard W4A8 | H3 Image LoRAs, including style and prompt-tag LoRAs in Make POVs |
 | **FLUX.2 Klein 4B / 9B** | Text-to-image | Reference-based image editing | — | — | — | Compatible Klein LoRAs |
 | **FLUX.1** | Text-to-image | — | — | — | — | Compatible FLUX.1 LoRAs |
@@ -34,7 +34,7 @@ and outpainting are available separately, depending on the model.
 | **Stable Diffusion 1.5 / XL / 3** | Text-to-image | — | — | — | — | LoRAs for the corresponding architecture |
 | **Illustrious / Illustrious v-prediction** | Text-to-image | — | — | — | — | Compatible Illustrious LoRAs |
 
-MOSS Pose Studio runs in full-quality mode. Turn off **Use pose** to use Live Generation.
+MOSS Pose Studio supports full-frame SFT generation. Install the optional 3-step SFT adapter to use Live Generation with a pose.
 
 ## Workflow tools
 

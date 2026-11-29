@@ -235,8 +235,8 @@ def test_krea2_live_preview_keeps_prompt_lora_translation_and_edit_references(
         assert graph.root[clip[0]]["class_type"] == "KritaKeepLiveModelsLoaded"
 
 
-@pytest.mark.parametrize("editing", [False, True])
-def test_moss_pose_studio_uses_openpose_reference(editing):
+@pytest.mark.parametrize("fast_preview", [False, True])
+def test_moss_pose_studio_uses_openpose_reference(fast_preview):
     models = ClientModels()
     arch = Arch.moss
     checkpoint = "moss_image_sft_int8_convrot.safetensors"
@@ -245,17 +245,22 @@ def test_moss_pose_studio_uses_openpose_reference(editing):
         resource_id(ResourceKind.text_encoder, arch, "qwen_3.5_9b"): "qwen.safetensors",
         resource_id(ResourceKind.vae, arch, "default"): "flux2-vae.safetensors",
     }
-    models.node_inputs = ComfyObjectInfo({"DWPreprocessor": {}, "TextEncodeMOSSImageEdit": {}})
-    models.loras = [workflow.moss_pose_lora]
+    models.node_inputs = ComfyObjectInfo({
+        "DWPreprocessor": {},
+        "TextEncodeMOSSImageEdit": {},
+    })
+    models.loras = [workflow.moss_pose_lora, workflow.moss_live_lora]
     style = Style(Path("test.json"))
     style.checkpoints = [checkpoint]
     extent = Extent(768, 768)
     cond = ConditioningInput(
-        "A robot.", "blur", pose_guide=Image.create(extent, fill=0), edit_reference=editing
+        "A robot.",
+        "blur",
+        pose_guide=Image.create(extent, fill=0),
     )
     args = (
-        WorkflowKind.refine if editing else WorkflowKind.generate,
-        Image.create(extent, fill=255) if editing else extent,
+        WorkflowKind.generate,
+        extent,
         cond,
         style,
         42,
@@ -265,9 +270,10 @@ def test_moss_pose_studio_uses_openpose_reference(editing):
     )
 
     assert workflow.supports_moss_pose(style, models)
-    with pytest.raises(ValueError, match="full-frame"):
-        workflow.prepare(*args, fast_preview=True)
-    work = workflow.prepare(*args)
+    with pytest.raises(ValueError, match="full-frame generation"):
+        workflow.prepare(WorkflowKind.refine, Image.create(extent, fill=255), *args[2:])
+    work = workflow.prepare(*args, fast_preview=fast_preview)
+    assert work.extent.initial == (Extent(512, 512) if fast_preview else extent)
     graph = workflow.create(work, models)
     nodes = {node["class_type"]: node["inputs"] for node in graph.root.values()}
     encodes = [
@@ -277,18 +283,22 @@ def test_moss_pose_studio_uses_openpose_reference(editing):
     assert encodes[1]["prompt"] == "blur"
     assert encodes[0]["prompt"].endswith("A robot.")
     assert all(n["edit_format"] == "ai-toolkit" for n in encodes)
-    assert all(("images.image_1" in n) is editing for n in encodes)
-    if editing:
-        assert "Repose the subject in Picture 2" in encodes[0]["prompt"]
-        assert encodes[0]["images.image_1"] == encodes[1]["images.image_1"]
+    assert all("images.image_1" not in n and "vae" in n for n in encodes)
+    assert "ReferenceLatent" not in nodes
     assert encodes[0]["images.image_0"] == encodes[1]["images.image_0"]
     assert nodes["DWPreprocessor"]["detect_body"] == "enable"
-    assert nodes["LoraLoaderModelOnly"]["lora_name"] == workflow.moss_pose_lora
-    assert (nodes["KSampler"]["steps"], nodes["KSampler"]["cfg"], nodes["KSampler"]["seed"]) == (
-        30,
-        4.0,
-        42,
-    )
+    adapters = [
+        node["inputs"]["lora_name"]
+        for node in graph.root.values()
+        if node["class_type"] == "LoraLoaderModelOnly"
+    ]
+    expected = [workflow.moss_pose_lora]
+    if fast_preview:
+        expected.append(workflow.moss_live_lora)
+    assert adapters == expected
+    sampler = nodes["KSampler"]
+    assert (sampler["steps"], sampler["cfg"]) == ((3, 1.0) if fast_preview else (30, 4.0))
+    assert sampler["seed"] == 42
     assert "ETN_SaveImageCache" in nodes and "SaveImage" not in nodes
 
 

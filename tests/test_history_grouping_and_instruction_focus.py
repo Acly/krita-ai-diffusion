@@ -32,7 +32,9 @@ def test_history_groups_matching_runs_and_wildcard_batch():
 
 
 def test_instruction_dialog_focuses_input():
-    app = QApplication.instance() or QApplication([])
+    app = QApplication.instance()
+    if not isinstance(app, QApplication):
+        pytest.skip("Requires QApplication")
     parent = QWidget()
     parent.show()
     dialog = InstructionDialog("previous instruction", parent)

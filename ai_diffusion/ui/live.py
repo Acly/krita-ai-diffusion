@@ -3,7 +3,6 @@ from __future__ import annotations
 from PyQt5.QtCore import QMetaObject, QRectF, Qt, QTimer
 from PyQt5.QtGui import QColor, QFont, QPainter, QPen
 from PyQt5.QtWidgets import (
-    QDoubleSpinBox,
     QHBoxLayout,
     QLabel,
     QSizePolicy,
@@ -23,6 +22,7 @@ from .control import ControlListWidget
 from .region import ActiveRegionWidget, PromptHeader
 from .widget import (
     ErrorBox,
+    SeedSpinBox,
     StrengthWidget,
     StyleSelectWidget,
     WorkspaceSelectWidget,
@@ -166,10 +166,7 @@ class LiveWidget(QWidget):
 
         self.strength_slider = StrengthWidget(parent=self)
 
-        self.seed_input = QDoubleSpinBox(self)
-        self.seed_input.setDecimals(0)
-        self.seed_input.setMinimum(0)
-        self.seed_input.setMaximum(2**32 - 1)
+        self.seed_input = SeedSpinBox(self)
         self.seed_input.setPrefix(_("Seed") + ": ")
         self.seed_input.setToolTip(
             _(
@@ -252,7 +249,7 @@ class LiveWidget(QWidget):
                 bind(model, "workspace", self.workspace_select, "value", Bind.one_way),
                 bind(model, "style", self.style_select, "value"),
                 bind(model.live, "strength", self.strength_slider, "value"),
-                model.seed_changed.connect(lambda: self.seed_input.setValue(self._model.seed)),
+                model.seed_changed.connect(self.seed_input.update_seed),
                 self.seed_input.valueChanged.connect(
                     lambda v: setattr(self._model, "seed", int(v))
                 ),

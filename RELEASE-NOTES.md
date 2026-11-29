@@ -1,4 +1,28 @@
-# 1.53.0-all-in-one.98 — krita-ai-diffusion-all-in-one
+# 1.53.0-all-in-one.103 — krita-ai-diffusion-all-in-one
+
+- Live Resolution now updates when switching model architectures and when opening the queue panel.
+- Seed controls disconnect from the document model automatically when Qt destroys them during shutdown.
+
+## 1.53.0-all-in-one.102
+
+MOSS Pose Studio is available for full-frame generation. Live Generation can use the pose when the optional 3-step SFT adapter is installed.
+
+## 1.53.0-all-in-one.101
+
+Reverted the extra MOSS Pose Studio Edit appearance pass after reference
+identity drift in visual testing.
+
+## 1.53.0-all-in-one.100
+
+MOSS Pose Studio Edit adds a low-denoise appearance pass using the MOSS
+Image Edit adapter and the original image.
+
+## 1.53.0-all-in-one.99
+
+MOSS Pose Studio Edit keeps the OpenPose skeleton as its sole diffusion
+reference and uses the source image for visual conditioning.
+
+## 1.53.0-all-in-one.98
 
 MOSS Image SFT Pose Studio also supports experimental full-frame editing
 with the source image as an appearance reference.

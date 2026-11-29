@@ -4,18 +4,21 @@ and document data and forwards them as WorkflowInput to image generation clients
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import cast
 
 import pytest
 from krita import Document as MockKritaDocument
 from krita import Krita, Selection
 from PyQt5.QtCore import QByteArray, Qt
+from PyQt5.QtWidgets import QApplication
 
 from ai_diffusion.backend import pov, workflow
 from ai_diffusion.backend.api import ConditioningInput, WorkflowInput, WorkflowKind
 from ai_diffusion.backend.client import CheckpointInfo, ClientEvent, ClientMessage
+from ai_diffusion.backend.comfy_client import ComfyClient
 from ai_diffusion.backend.comfy_workflow import ComfyObjectInfo
 from ai_diffusion.backend.resources import Arch, ControlMode
 from ai_diffusion.document import KritaDocument
@@ -26,6 +29,7 @@ from ai_diffusion.model.connection import Connection, ConnectionState
 from ai_diffusion.model.custom_workflow import WorkflowCollection
 from ai_diffusion.model.jobs import Job, JobKind, JobParams, JobRegion, JobState
 from ai_diffusion.model.model import DocumentModel, ErrorKind, ProgressKind, no_error
+from ai_diffusion.model.root import root
 from ai_diffusion.pose_studio import PoseScene
 from ai_diffusion.settings import (
     ApplyBehavior,
@@ -36,6 +40,7 @@ from ai_diffusion.settings import (
     settings,
 )
 from ai_diffusion.style import Style, Styles
+from ai_diffusion.ui.widget import QueueButton
 
 from .conftest import qtapp
 from .mock.client import MockClient
@@ -255,6 +260,52 @@ async def test_live_generation_discards_stale_result_and_renders_full_quality(
                 await model.live_generation._task
         assert model.seed == 777
         assert not model.fixed_seed and not model.seed_increment
+
+
+@pytest.mark.parametrize("size", [640, 768])
+@qtapp
+async def test_live_resolution_switches_from_moss_to_krea2(workflows_dir: Path, monkeypatch, size):
+    if not isinstance(QApplication.instance(), QApplication):
+        pytest.skip("Requires QApplication")
+    monkeypatch.setattr("ai_diffusion.model.model.ComfyClient", MockClient)
+    monkeypatch.setattr(MockClient, "performance_settings", ComfyClient.performance_settings)
+    monkeypatch.setattr(settings, "krea2_live_resolution", size)
+
+    moss = "moss_image_sft_int8_convrot.safetensors"
+    krea = "krea2_turbo_fp8_scaled.safetensors"
+    create_document = cast(Callable[[int, int], MockKritaDocument], MockKritaDocument)
+    krita = Krita.instance()
+    krita.setActiveDocument(create_document(1536, 1024))
+    document = krita.openDocument("test")
+    async with _model_env(document, workflows_dir) as (model, client):
+        monkeypatch.setattr(root, "model_for_active_document", lambda: model)
+        monkeypatch.setattr(root, "_models", [], raising=False)
+        client.models.checkpoints[moss] = CheckpointInfo(moss, Arch.moss)
+        client.models.checkpoints[krea] = CheckpointInfo(krea, Arch.krea2)
+        client.models.loras = [workflow.moss_live_lora, workflow.krea_live_lora]
+        model.style = _make_style(moss)
+        button = QueueButton()
+        popup = button._popup
+        slider = popup._live_resolution_slider
+        model.live_generation.is_active = True
+        try:
+            assert slider.isHidden()
+            await _wait_for_enqueue(client)
+            assert client.enqueued[0].extent.initial == Extent(512, 352)
+
+            client.push(ClientMessage(ClientEvent.finished, "mock-job-0"))
+            model.style = _make_style(krea)
+            assert model.live_generation.is_active
+            assert not slider.isHidden()
+            assert slider.value() * 128 == size
+            assert popup._live_resolution_display.text() == f"{size} px"
+            await _wait_for_enqueue(client, count=2)
+            assert client.enqueued[1].extent.initial.longest_side == size
+        finally:
+            client.push(ClientMessage(ClientEvent.finished, "mock-job-1"))
+            model.live_generation.is_active = False
+            if model.live_generation._task is not None:
+                await model.live_generation._task
 
 
 @pytest.mark.parametrize(
