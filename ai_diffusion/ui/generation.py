@@ -188,7 +188,9 @@ class AdvancedSettingsWidget(QWidget):
     def _update_indicators(self):
         visible = not self.expander.isChecked()
         self.seed_indicator.setVisible(visible and self.model.fixed_seed)
-        self.resolution_indicator.setVisible(visible and self.model.resolution_multiplier != 1.0)
+        self.resolution_indicator.setVisible(
+            visible and not is_one(self.model.resolution_multiplier)
+        )
         self.batch_indicator.setText(f"{self.model.batch_count}x")
         self.batch_indicator.setVisible(visible and self.model.batch_count != 1)
 

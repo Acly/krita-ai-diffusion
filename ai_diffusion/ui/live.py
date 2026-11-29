@@ -199,7 +199,7 @@ class LiveControls(QWidget):
             model.live.result_available.connect(self.thumbnail.show_image),
             model.live.has_result_changed.connect(self.apply_button.setEnabled),
             model.live.has_result_changed.connect(self.apply_layer_button.setEnabled),
-            self.apply_button.clicked.connect(lambda: model.live.apply_result()),
+            self.apply_button.clicked.connect(model.live.apply_result),
             self.apply_layer_button.clicked.connect(
                 lambda: model.live.apply_result(layer_only=True)
             ),

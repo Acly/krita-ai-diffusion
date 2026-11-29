@@ -71,7 +71,7 @@ from ..model.region import RootRegion
 from ..model.root import root
 from ..settings import ApplyBehavior, settings
 from ..style import Styles
-from ..util import ensure, flatten, sequence_equal
+from ..util import ensure, flatten, is_one, sequence_equal
 from . import theme
 
 _job_info_translations: dict[str, str] = {
@@ -97,7 +97,7 @@ def job_info_text(params: JobParams, hint: str | None = None):
     title = params.name if params.name != "" else "<no prompt>"
     if len(title) > 70:
         title = title[:66] + "..."
-    if params.strength != 1.0:
+    if not is_one(params.strength):
         title = f"{title} @ {params.strength * 100:.0f}%"
     style = Styles.list().find(params.style)
     strings: list[str | list[str]] = [title + "\n", hint, ""]
@@ -334,7 +334,7 @@ class HistoryWidget(QListWidget):
     def _make_header(self, job: Job):
         prompt = job.params.name if job.params.name != "" else "<no prompt>"
         strength = job.params.metadata.get("strength", 1.0)
-        strength = f"{strength * 100:.0f}% - " if strength != 1.0 else ""
+        strength = f"{strength * 100:.0f}% - " if not is_one(strength) else ""
 
         header = QListWidgetItem(f"{job.timestamp.astimezone():%H:%M} - {strength}{prompt}")
         header.setFlags(Qt.ItemFlag.NoItemFlags)
@@ -1337,7 +1337,7 @@ class PreviewReel(QWidget):
         # single line above the widget: "{timestamp} - {strength%} - {prompt}..."
         job = item.job
         strength = job.params.strength
-        strength_text = f"{strength * 100:.0f}% - " if strength != 1.0 else ""
+        strength_text = f"{strength * 100:.0f}% - " if not is_one(strength) else ""
         prompt = job.params.name if job.params.name != "" else _("<no prompt>")
         text = f"{job.timestamp.astimezone():%H:%M} - {strength_text}{prompt}"
         if self._info is None:

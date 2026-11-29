@@ -314,7 +314,7 @@ class LoraItem(QWidget):
             )
         assert set_default is not None
         set_default.setEnabled(has_lora and default != strength)
-        set_default.triggered.connect(lambda: self._set_default_strength())
+        set_default.triggered.connect(self._set_default_strength)
 
         edit_triggers = menu.addAction(_("Edit trigger words"))
         assert edit_triggers is not None
