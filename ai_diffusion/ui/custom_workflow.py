@@ -809,10 +809,10 @@ class CustomWorkflowWidget(QWidget):
         self._progress_bar = ProgressBar(self._bottom)
         self._error_box = ErrorBox(self._bottom)
 
+        self._preview_reel = PreviewReel(self._bottom)
+
         self._outputs = WorkflowOutputsWidget(self._bottom)
         self._outputs.expander.toggled.connect(self._update_layout)
-
-        self._preview_reel = PreviewReel(self._bottom)
 
         self._splitter = QSplitter(Qt.Orientation.Vertical, self)
         self._splitter.addWidget(self._params_scroll)
@@ -858,8 +858,8 @@ class CustomWorkflowWidget(QWidget):
         self._bottom_layout.addLayout(actions_layout)
         self._bottom_layout.addWidget(self._progress_bar)
         self._bottom_layout.addWidget(self._error_box)
-        self._bottom_layout.addWidget(self._outputs, stretch=0)
         self._bottom_layout.addWidget(self._preview_reel, stretch=0)
+        self._bottom_layout.addWidget(self._outputs, stretch=0)
         self._bottom_layout.addStretch()
         self.setLayout(layout)
 
