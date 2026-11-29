@@ -52,8 +52,8 @@ from .settings_widgets import ExpanderButton
 from .switch import SwitchWidget
 from .theme import SignalBlocker
 from .widget import (
+    AdvancedSettingsWidget,
     ErrorBox,
-    QueueButton,
     StyleSelectWidget,
     TextPromptWidget,
     WorkspaceSelectWidget,
@@ -803,8 +803,7 @@ class CustomWorkflowWidget(QWidget):
         )
         self._generate_menu = menu
 
-        self._queue_button = QueueButton(parent=self._bottom)
-        self._queue_button.setFixedHeight(self._generate_button.height() - 2)
+        self._advanced_settings = AdvancedSettingsWidget(parent=self._bottom, show_seamless=False)
 
         self._progress_bar = ProgressBar(self._bottom)
         self._error_box = ErrorBox(self._bottom)
@@ -852,14 +851,13 @@ class CustomWorkflowWidget(QWidget):
         actions_layout.addWidget(self._generate_button)
         actions_layout.addWidget(self._apply_button)
         actions_layout.addWidget(self._mode_button)
-        actions_layout.addSpacing(4)
-        actions_layout.addWidget(self._queue_button)
         self._bottom_layout = QVBoxLayout(self._bottom)
         self._bottom_layout.addLayout(actions_layout)
         self._bottom_layout.addWidget(self._progress_bar)
         self._bottom_layout.addWidget(self._error_box)
         self._bottom_layout.addWidget(self._preview_reel, stretch=0)
         self._bottom_layout.addWidget(self._outputs, stretch=0)
+        self._bottom_layout.addWidget(self._advanced_settings)
         self._bottom_layout.addStretch()
         self.setLayout(layout)
 
@@ -894,7 +892,7 @@ class CustomWorkflowWidget(QWidget):
                 model.custom.is_live_changed.connect(self._update_ui),
                 model.custom.has_result_changed.connect(self._apply_button.setEnabled),
             ]
-            self._queue_button.model = model
+            self._advanced_settings.model = model
             self._progress_bar.model = model
             self._preview_reel.model_ = model
             self._prompt_widget.region = model.regions

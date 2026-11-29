@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from typing import ClassVar
 
-from krita import DoubleSliderSpinBox, SliderSpinBox
 from PyQt6.QtCore import (
     QMetaObject,
     QPoint,
@@ -14,11 +13,8 @@ from PyQt6.QtGui import (
     QPalette,
 )
 from PyQt6.QtWidgets import (
-    QComboBox,
     QFrame,
-    QGridLayout,
     QHBoxLayout,
-    QLabel,
     QMenu,
     QProgressBar,
     QToolButton,
@@ -29,10 +25,9 @@ from PyQt6.QtWidgets import (
 from ..backend.workflow import InpaintMode
 from ..localization import translate as _
 from ..model.jobs import JobKind
-from ..model.model import DocumentModel, MaskSource, ProgressKind, QueueMode
-from ..model.properties import Bind, Binding, bind, bind_combo
+from ..model.model import DocumentModel, MaskSource, ProgressKind
+from ..model.properties import Bind, Binding, bind
 from ..model.root import root
-from ..settings import Settings
 from ..util import is_one
 from . import theme
 from .context import ContextWidget
@@ -40,12 +35,11 @@ from .control import ControlListWidget
 from .history import PreviewReel
 from .live import LiveControls
 from .region import RegionPromptWidget
-from .settings_widgets import ExpanderButton
 from .widget import (
+    AdvancedSettingsWidget,
     ErrorBox,
     GenerateButton,
     LiveToggleButton,
-    SeedWidget,
     StrengthWidget,
     StyleSelectWidget,
     WorkspaceSelectWidget,
@@ -92,107 +86,6 @@ class ProgressBar(QProgressBar):
             if self.value() >= 100:
                 self.reset()
             self.setValue(min(99, self.value() + 2))
-
-
-class AdvancedSettingsWidget(QWidget):
-    def __init__(self, parent: QWidget):
-        super().__init__(parent)
-        self._model = root.active_model
-        self._bindings: list[QMetaObject.Connection | Binding] = []
-
-        self.expander = ExpanderButton(_("Advanced settings"), self)
-        self.seed_indicator = QLabel(self)
-        self.seed_indicator.setPixmap(theme.icon("seed").pixmap(self.fontMetrics().height()))
-        self.resolution_indicator = QLabel(self)
-        self.resolution_indicator.setPixmap(
-            theme.icon("resolution-multiplier").pixmap(self.fontMetrics().height())
-        )
-        self.batch_indicator = QLabel(self)
-        self.batch_indicator.setStyleSheet(f"color: {theme.highlight}; font-weight: bold;")
-
-        header = QHBoxLayout()
-        header.setContentsMargins(0, 0, 0, 0)
-        header.addWidget(self.expander)
-        header.addWidget(self.batch_indicator)
-        header.addWidget(self.seed_indicator)
-        header.addWidget(self.resolution_indicator)
-        header.addStretch()
-
-        self.controls = QWidget(self)
-        grid = QGridLayout(self.controls)
-        grid.setContentsMargins(18, 0, 0, 0)
-        grid.setColumnStretch(1, 1)
-
-        self.batch_input = SliderSpinBox()
-        self.batch_input.setRange(1, 100)
-        self.batch_input.setSoftRange(1, 10)
-        self.batch_input.widget().setPrefix(_("Batches") + ": ")
-        self.batch_input.widget().setToolTip(_("Number of jobs to enqueue at once"))
-        self.queue_mode_combo = QComboBox(self)
-        self.queue_mode_combo.addItem(_("at the Back"), QueueMode.back)
-        self.queue_mode_combo.addItem(_("in Front"), QueueMode.front)
-        self.queue_mode_combo.addItem(_("Replace Queue"), QueueMode.replace)
-        grid.addWidget(QLabel(_("Enqueue"), self), 0, 0)
-        grid.addWidget(self.batch_input.widget(), 0, 1)
-        grid.addWidget(self.queue_mode_combo, 0, 2)
-
-        self.seed_controls = SeedWidget(self, fixed=True)
-        grid.addWidget(QLabel(_("Seed"), self), 1, 0)
-        grid.addWidget(self.seed_controls, 1, 1, 1, 2)
-
-        self.resolution_input = DoubleSliderSpinBox()
-        self.resolution_input.setRange(0.3, 1.5, 1)
-        self.resolution_input.widget().setPrefix(_("Multiplier") + ": x ")
-        self.resolution_input.widget().setToolTip(Settings._resolution_multiplier.desc)
-        grid.addWidget(QLabel(_("Resolution"), self), 2, 0)
-        grid.addWidget(self.resolution_input.widget(), 2, 1, 1, 2)
-
-        self.seamless_combo = QComboBox(self)
-        self.seamless_combo.addItem(_("Automatic"), None)
-        self.seamless_combo.addItem(_("Always use inpaint model"), True)
-        self.seamless_combo.addItem(_("Never use inpaint model"), False)
-        grid.addWidget(QLabel(_("Seamless"), self), 3, 0)
-        grid.addWidget(self.seamless_combo, 3, 1, 1, 2)
-
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.addLayout(header)
-        layout.addWidget(self.controls)
-        self.controls.setVisible(False)
-        self.expander.toggled.connect(self.controls.setVisible)
-        self.expander.toggled.connect(self._update_indicators)
-        self._update_indicators()
-
-    @property
-    def model(self):
-        return self._model
-
-    @model.setter
-    def model(self, model: DocumentModel):
-        Binding.disconnect_all(self._bindings)
-        self._model = model
-        self.seed_controls.model = model
-        batch_spin = self.batch_input.widget()
-        resolution_spin = self.resolution_input.widget()
-        self._bindings = [
-            bind(model, "batch_count", batch_spin, "value"),
-            bind_combo(model, "queue_mode", self.queue_mode_combo),
-            bind(model, "resolution_multiplier", resolution_spin, "value"),
-            bind_combo(model.inpaint, "use_inpaint", self.seamless_combo),
-            model.batch_count_changed.connect(self._update_indicators),
-            model.fixed_seed_changed.connect(self._update_indicators),
-            model.resolution_multiplier_changed.connect(self._update_indicators),
-        ]
-        self._update_indicators()
-
-    def _update_indicators(self):
-        visible = not self.expander.isChecked()
-        self.seed_indicator.setVisible(visible and self.model.fixed_seed)
-        self.resolution_indicator.setVisible(
-            visible and not is_one(self.model.resolution_multiplier)
-        )
-        self.batch_indicator.setText(f"{self.model.batch_count}x")
-        self.batch_indicator.setVisible(visible and self.model.batch_count != 1)
 
 
 class GenerationWidget(QWidget):

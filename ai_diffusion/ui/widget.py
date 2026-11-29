@@ -1,14 +1,12 @@
 from __future__ import annotations
 
-from collections.abc import Callable
 from itertools import chain
-from typing import Any, ClassVar, cast
+from typing import Any, ClassVar
 
-from krita import DoubleSliderSpinBox, Krita
+from krita import DoubleSliderSpinBox, Krita, SliderSpinBox
 from PyQt6.QtCore import QEvent, QMetaObject, QSize, Qt, QUrl, pyqtSignal
 from PyQt6.QtGui import (
     QAction,
-    QCloseEvent,
     QColor,
     QDesktopServices,
     QEnterEvent,
@@ -40,30 +38,28 @@ from PyQt6.QtWidgets import (
     QPushButton,
     QScrollBar,
     QSizePolicy,
-    QSlider,
     QStyle,
     QStyleOption,
     QToolButton,
+    QVBoxLayout,
     QWidget,
-    QWidgetAction,
 )
 
 from ..backend.client import filter_supported_styles, resolve_arch
 from ..backend.workflow import apply_strength, snap_to_percent
 from ..localization import translate as _
 from ..model.connection import ConnectionState
-from ..model.jobs import JobKind, JobState
+from ..model.jobs import JobKind
 from ..model.model import (
     DocumentModel,
     Error,
     ErrorKind,
-    ProgressKind,
     QueueMode,
     SamplingQuality,
     Workspace,
     no_error,
 )
-from ..model.properties import Bind, Binding, bind, bind_combo, bind_toggle
+from ..model.properties import Binding, bind, bind_combo, bind_toggle
 from ..model.root import root
 from ..settings import Settings, settings
 from ..style import Style, Styles, sort_recent_styles
@@ -79,122 +75,86 @@ from ..text import (
     select_on_cursor_pos,
     str_index_to_char16_index,
 )
-from ..util import ensure
+from ..util import ensure, is_one
 from . import actions, theme
 from .autocomplete import PromptAutoComplete
+from .settings_widgets import ExpanderButton
 from .theme import SignalBlocker
 
 
-class QueuePopup(QMenu):
-    def __init__(self, supports_batch=True, parent: QWidget | None = None):
+class AdvancedSettingsWidget(QWidget):
+    def __init__(self, parent: QWidget | None = None, supports_batch=True, show_seamless=True):
         super().__init__(parent)
-        self._connections: list[QMetaObject.Connection | Binding] = []
-
-        palette = self.palette()
-        self.setObjectName("QueuePopup")
-        self.setStyleSheet(
-            f"""
-            QWidget#QueuePopup {{
-                background-color: {palette.window().color().name()};
-                border: 1px solid {palette.dark().color().name()};
-            }}"""
-        )
-
-        self._layout = QGridLayout()
-        self.setLayout(self._layout)
-
-        counts_label = QLabel(_("Jobs"), self)
-        counts_layout = QHBoxLayout()
-        counts_layout.setContentsMargins(0, 0, 0, 0)
-        counts_layout.addWidget(QLabel(_("Document:"), self))
-        self._counts_document = QLabel("0", self)
-        self._counts_document.setStyleSheet(f"color: {theme.highlight}; font-weight: bold;")
-        counts_layout.addWidget(self._counts_document)
-        counts_layout.addWidget(QLabel(_("Total:"), self))
-        counts_layout.addSpacing(4)
-        self._counts_total = QLabel("0", self)
-        self._counts_total.setStyleSheet(f"color: {theme.highlight}; font-weight: bold;")
-        counts_layout.addWidget(self._counts_total)
-        counts_layout.addStretch()
-        self._layout.addWidget(counts_label, 0, 0)
-        self._layout.addLayout(counts_layout, 0, 1)
-
-        batch_label = QLabel(_("Batches"), self)
-        batch_label.setVisible(supports_batch)
-        self._layout.addWidget(batch_label, 1, 0)
-        batch_layout = QHBoxLayout()
-        self._batch_slider = QSlider(Qt.Orientation.Horizontal, self)
-        self._batch_slider.setMinimum(1)
-        self._batch_slider.setMaximum(10)
-        self._batch_slider.setSingleStep(1)
-        self._batch_slider.setPageStep(1)
-        self._batch_slider.setVisible(supports_batch)
-        self._batch_slider.setToolTip(_("Number of jobs to enqueue at once"))
-        self._batch_label = QLabel("1", self)
-        self._batch_label.setVisible(supports_batch)
-        batch_layout.addWidget(self._batch_slider)
-        batch_layout.addWidget(self._batch_label)
-        self._layout.addLayout(batch_layout, 1, 1)
-
-        self._seed_label = QLabel(_("Seed"), self)
-        self._layout.addWidget(self._seed_label, 2, 0)
-        self._seed_input = QDoubleSpinBox(self)
-        self._seed_check = QCheckBox(self)
-        self._seed_check.setText(_("Fixed"))
-        self._seed_input.setMinimum(0)
-        self._seed_input.setMaximum(2**32 - 1)
-        self._seed_input.setDecimals(0)
-        self._seed_input.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
-        self._seed_input.setToolTip(
-            _(
-                "The seed controls the random part of the output. A fixed seed value will always produce the same result for the same inputs."
-            )
-        )
-        self._randomize_seed = QToolButton(self)
-        self._randomize_seed.setIcon(theme.icon("random"))
-        seed_layout = QHBoxLayout()
-        seed_layout.addWidget(self._seed_check)
-        seed_layout.addWidget(self._seed_input)
-        seed_layout.addWidget(self._randomize_seed)
-        self._layout.addLayout(seed_layout, 2, 1)
-
-        resolution_multiplier_label = QLabel(_("Resolution"), self)
-        self._resolution_multiplier_slider = QSlider(Qt.Orientation.Horizontal, self)
-        self._resolution_multiplier_slider.setRange(3, 15)
-        self._resolution_multiplier_slider.setValue(10)
-        self._resolution_multiplier_slider.setSingleStep(1)
-        self._resolution_multiplier_slider.setPageStep(1)
-        self._resolution_multiplier_slider.setToolTip(Settings._resolution_multiplier.desc)
-        self._resolution_multiplier_slider.valueChanged.connect(self._set_resolution_multiplier)
-        self._resolution_multiplier_display = QLabel("1.0 x", self)
-        self._resolution_multiplier_display.setAlignment(Qt.AlignmentFlag.AlignRight)
-        self._resolution_multiplier_display.setMinimumWidth(20)
-        resolution_multiplier_layout = QHBoxLayout()
-        resolution_multiplier_layout.addWidget(self._resolution_multiplier_slider)
-        resolution_multiplier_layout.addWidget(self._resolution_multiplier_display)
-        self._layout.addWidget(resolution_multiplier_label, 3, 0)
-        self._layout.addLayout(resolution_multiplier_layout, 3, 1)
-
-        enqueue_label = QLabel(_("Enqueue"), self)
-        self._queue_mode_combo = QComboBox(self)
-        self._queue_mode_combo.addItem(_("at the Back"), QueueMode.back)
-        self._queue_mode_combo.addItem(_("in Front (new jobs first)"), QueueMode.front)
-        self._queue_mode_combo.addItem(_("Replace Queue"), QueueMode.replace)
-        self._layout.addWidget(enqueue_label, 4, 0)
-        self._layout.addWidget(self._queue_mode_combo, 4, 1)
-
-        cancel_label = QLabel(_("Cancel"), self)
-        self._layout.addWidget(cancel_label, 5, 0)
-        self._cancel_active = self._create_cancel_button(_("Active"), actions.cancel_active)
-        self._cancel_queued = self._create_cancel_button(_("Queued"), actions.cancel_queued)
-        self._cancel_all = self._create_cancel_button(_("All"), actions.cancel_all)
-        cancel_layout = QHBoxLayout()
-        cancel_layout.addWidget(self._cancel_active)
-        cancel_layout.addWidget(self._cancel_queued)
-        cancel_layout.addWidget(self._cancel_all)
-        self._layout.addLayout(cancel_layout, 5, 1)
-
         self._model = root.active_model
+        self._bindings: list[QMetaObject.Connection | Binding] = []
+        self._supports_batch = supports_batch
+
+        self.expander = ExpanderButton(_("Advanced settings"), self)
+        self.seed_indicator = QLabel(self)
+        self.seed_indicator.setPixmap(theme.icon("seed").pixmap(self.fontMetrics().height()))
+        self.resolution_indicator = QLabel(self)
+        self.resolution_indicator.setPixmap(
+            theme.icon("resolution-multiplier").pixmap(self.fontMetrics().height())
+        )
+        self.batch_indicator = QLabel(self)
+        self.batch_indicator.setStyleSheet(f"color: {theme.highlight}; font-weight: bold;")
+
+        header = QHBoxLayout()
+        header.setContentsMargins(0, 0, 0, 0)
+        header.addWidget(self.expander)
+        header.addWidget(self.batch_indicator)
+        header.addWidget(self.seed_indicator)
+        header.addWidget(self.resolution_indicator)
+        header.addStretch()
+
+        self.controls = QWidget(self)
+        grid = QGridLayout(self.controls)
+        grid.setContentsMargins(18, 0, 0, 0)
+        grid.setColumnStretch(1, 1)
+
+        self.batch_input = SliderSpinBox()
+        self.batch_input.setRange(1, 100)
+        self.batch_input.setSoftRange(1, 10)
+        self.batch_input.widget().setPrefix(_("Batches") + ": ")
+        self.batch_input.widget().setToolTip(_("Number of jobs to enqueue at once"))
+        self.batch_input.widget().setVisible(supports_batch)
+        self.queue_mode_combo = QComboBox(self)
+        self.queue_mode_combo.addItem(_("at the Back"), QueueMode.back)
+        self.queue_mode_combo.addItem(_("in Front"), QueueMode.front)
+        self.queue_mode_combo.addItem(_("Replace Queue"), QueueMode.replace)
+        grid.addWidget(QLabel(_("Enqueue"), self), 0, 0)
+        grid.addWidget(self.batch_input.widget(), 0, 1)
+        grid.addWidget(self.queue_mode_combo, 0, 2)
+
+        self.seed_controls = SeedWidget(self, fixed=True)
+        grid.addWidget(QLabel(_("Seed"), self), 1, 0)
+        grid.addWidget(self.seed_controls, 1, 1, 1, 2)
+
+        self.resolution_input = DoubleSliderSpinBox()
+        self.resolution_input.setRange(0.3, 1.5, 1)
+        self.resolution_input.widget().setPrefix(_("Multiplier") + ": x ")
+        self.resolution_input.widget().setToolTip(Settings._resolution_multiplier.desc)
+        grid.addWidget(QLabel(_("Resolution"), self), 2, 0)
+        grid.addWidget(self.resolution_input.widget(), 2, 1, 1, 2)
+
+        self.seamless_combo = QComboBox(self)
+        self.seamless_combo.addItem(_("Automatic"), None)
+        self.seamless_combo.addItem(_("Always use inpaint model"), True)
+        self.seamless_combo.addItem(_("Never use inpaint model"), False)
+        self.seamless_combo.setVisible(show_seamless)
+        self.seamless_label = QLabel(_("Seamless"), self)
+        self.seamless_label.setVisible(show_seamless)
+        grid.addWidget(self.seamless_label, 3, 0)
+        grid.addWidget(self.seamless_combo, 3, 1, 1, 2)
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addLayout(header)
+        layout.addWidget(self.controls)
+        self.controls.setVisible(False)
+        self.expander.toggled.connect(self.controls.setVisible)
+        self.expander.toggled.connect(self._update_indicators)
+        self._update_indicators()
 
     @property
     def model(self):
@@ -202,127 +162,32 @@ class QueuePopup(QMenu):
 
     @model.setter
     def model(self, model: DocumentModel):
-        Binding.disconnect_all(self._connections)
+        Binding.disconnect_all(self._bindings)
         self._model = model
-        self._randomize_seed.setEnabled(model.fixed_seed)
-        self._seed_input.setValue(model.seed)
-        self._seed_input.setEnabled(model.fixed_seed)
-        self._batch_label.setText(str(model.batch_count))
-        self._connections = [
-            bind(model, "batch_count", self._batch_slider, "value"),
-            model.batch_count_changed.connect(lambda v: self._batch_label.setText(str(v))),
-            model.seed_changed.connect(lambda: self._seed_input.setValue(self._model.seed)),
-            self._seed_input.valueChanged.connect(lambda v: setattr(self._model, "seed", int(v))),
-            bind(model, "fixed_seed", self._seed_check, "checked", Bind.one_way),
-            self._seed_check.toggled.connect(lambda v: setattr(self._model, "fixed_seed", v)),
-            model.fixed_seed_changed.connect(self._seed_input.setEnabled),
-            model.fixed_seed_changed.connect(self._randomize_seed.setEnabled),
-            self._randomize_seed.clicked.connect(model.generate_seed),
-            model.resolution_multiplier_changed.connect(self._update_resolution_multiplier),
-            bind_combo(model, "queue_mode", self._queue_mode_combo),
-            model.jobs.count_changed.connect(self._update_job_count),
+        self.seed_controls.model = model
+        batch_spin = self.batch_input.widget()
+        resolution_spin = self.resolution_input.widget()
+        self._bindings = [
+            bind(model, "batch_count", batch_spin, "value"),
+            bind_combo(model, "queue_mode", self.queue_mode_combo),
+            bind(model, "resolution_multiplier", resolution_spin, "value"),
+            bind_combo(model.inpaint, "use_inpaint", self.seamless_combo),
+            model.batch_count_changed.connect(self._update_indicators),
+            model.fixed_seed_changed.connect(self._update_indicators),
+            model.resolution_multiplier_changed.connect(self._update_indicators),
         ]
-        self._update_job_count()
+        self._update_indicators()
 
-    def _create_cancel_button(self, name: str, action: Callable[[], None]):
-        button = QToolButton(self)
-        button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-        button.setText(name)
-        button.setIcon(theme.icon("cancel"))
-        button.setEnabled(False)
-        button.clicked.connect(action)
-        return button
-
-    def _update_job_count(self):
-        has_active = self._model.jobs.any_executing()
-        n_queued = self._model.jobs.count(JobState.queued)
-        n_total = sum(m.jobs.count(JobState.queued) for m in root.models)
-        self._counts_document.setText(str(n_queued + (1 if has_active else 0)))
-        self._counts_total.setText(str(n_total + (1 if has_active else 0)))
-        self._cancel_active.setEnabled(has_active)
-        self._cancel_queued.setEnabled(n_queued > 0)
-        self._cancel_all.setEnabled(has_active or n_queued > 0)
-
-    def _update_resolution_multiplier(self):
-        slider_value = round(self.model.resolution_multiplier * 10)
-        if self._resolution_multiplier_slider.value() != slider_value:
-            self._resolution_multiplier_slider.setValue(slider_value)
-
-    def _set_resolution_multiplier(self, value: int):
-        self.model.resolution_multiplier = value / 10
-        self._resolution_multiplier_display.setText(f"{(value / 10):.1f} x")
-
-    def closeEvent(self, a0: QCloseEvent | None) -> None:
-        if parent := cast(QWidget, self.parent()):
-            parent.close()
-        return super().closeEvent(a0)
-
-
-class QueueButton(QToolButton):
-    def __init__(self, supports_batch=True, parent: QWidget | None = None):
-        super().__init__(parent)
-        self._model = root.active_model
-
-        self._popup = QueuePopup(supports_batch)
-        popup_action = QWidgetAction(self)
-        popup_action.setDefaultWidget(self._popup)
-        self.addAction(popup_action)
-
-        self.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-        self.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
-        self._connect_model()
-
-    @property
-    def model(self):
-        return self._model
-
-    @model.setter
-    def model(self, model: DocumentModel):
-        if self._model != model:
-            Binding.disconnect_all(self._connections)
-            self._model = model
-            self._popup.model = model
-            self._connect_model()
-
-    def _connect_model(self):
-        self._connections = [
-            self._model.jobs.count_changed.connect(self._update),
-            self._model.progress_kind_changed.connect(self._update),
-        ]
-        self._update()
-
-    def _update(self):
-        count = self._model.jobs.count(JobState.queued)
-        queued_msg = _("{count} jobs queued.", count=count)
-        cancel_msg = _("Click to cancel.")
-
-        if self._model.progress_kind is ProgressKind.upload:
-            self.setIcon(theme.icon("queue-upload"))
-            self.setToolTip(_("Uploading models.") + f" {queued_msg} {cancel_msg}")
-            count += 1
-        elif self._model.jobs.any_executing():
-            self.setIcon(theme.icon("queue-active"))
-            if count > 0:
-                self.setToolTip(_("Generating image.") + f" {queued_msg} {cancel_msg}")
-            else:
-                self.setToolTip(_("Generating image.") + f" {cancel_msg}")
-            count += 1
-        elif count > 0:
-            self.setIcon(theme.icon("queue-waiting"))
-            self.setToolTip(f"{queued_msg} {cancel_msg}")
-        else:
-            self.setIcon(theme.icon("queue-inactive"))
-            self.setToolTip(_("Idle."))
-
-        self.setText(f"{count} ")
-
-    def sizeHint(self) -> QSize:
-        original = super().sizeHint()
-        width = original.height() * 0.75 + self.fontMetrics().horizontalAdvance(" 99 ") + 20
-        return QSize(int(width), original.height())
-
-    def paintEvent(self, a0):
-        _paint_tool_drop_down(self, self.text())
+    def _update_indicators(self):
+        visible = not self.expander.isChecked()
+        self.seed_indicator.setVisible(visible and self.model.fixed_seed)
+        self.resolution_indicator.setVisible(
+            visible and not is_one(self.model.resolution_multiplier)
+        )
+        self.batch_indicator.setText(f"{self.model.batch_count}x")
+        self.batch_indicator.setVisible(
+            visible and self._supports_batch and self.model.batch_count != 1
+        )
 
 
 class StyleSelectWidget(QWidget):

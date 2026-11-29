@@ -24,9 +24,9 @@ from .settings_widgets import WarningIcon
 from .switch import SwitchWidget
 from .theme import SignalBlocker, set_text_clipped
 from .widget import (
+    AdvancedSettingsWidget,
     ErrorBox,
     GenerateButton,
-    QueueButton,
     StrengthWidget,
     StyleSelectWidget,
     WorkspaceSelectWidget,
@@ -189,14 +189,7 @@ class UpscaleWidget(QWidget):
         self.upscale_button = GenerateButton(JobKind.upscaling, self)
         self.upscale_button.operation = _("Upscale")
         self.upscale_button.clicked.connect(self.upscale)
-
-        self.queue_button = QueueButton(supports_batch=False, parent=self)
-        self.queue_button.setFixedHeight(self.upscale_button.height() - 2)
-
-        actions_layout = QHBoxLayout()
-        actions_layout.addWidget(self.upscale_button)
-        actions_layout.addWidget(self.queue_button)
-        layout.addLayout(actions_layout)
+        layout.addWidget(self.upscale_button)
 
         self.progress_bar = QProgressBar(self)
         self.progress_bar.setMinimum(0)
@@ -207,6 +200,11 @@ class UpscaleWidget(QWidget):
 
         self.error_box = ErrorBox(self)
         layout.addWidget(self.error_box)
+
+        self.advanced_settings = AdvancedSettingsWidget(
+            supports_batch=False, show_seamless=False, parent=self
+        )
+        layout.addWidget(self.advanced_settings)
 
         layout.addStretch()
 
@@ -241,7 +239,7 @@ class UpscaleWidget(QWidget):
                 model.active_style_changed.connect(self._update_style),
             ]
             self.upscale_button.model = model
-            self.queue_button.model = model
+            self.advanced_settings.model = model
             self._update_prompt()
             self._update_style()
             self._update_overlap()

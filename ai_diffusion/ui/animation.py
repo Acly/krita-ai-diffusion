@@ -22,8 +22,8 @@ from ..settings import settings
 from . import theme
 from .control import ControlListWidget
 from .widget import (
+    AdvancedSettingsWidget,
     ErrorBox,
-    QueueButton,
     StrengthWidget,
     StyleSelectWidget,
     TextPromptWidget,
@@ -81,14 +81,7 @@ class AnimationWidget(QWidget):
 
         self.generate_button = QPushButton(self)
         self.generate_button.setMinimumHeight(int(self.generate_button.sizeHint().height() * 1.2))
-
-        self.queue_button = QueueButton(parent=self, supports_batch=False)
-        self.queue_button.setMinimumHeight(self.generate_button.minimumHeight())
-
-        actions_layout = QHBoxLayout()
-        actions_layout.addWidget(self.generate_button)
-        actions_layout.addWidget(self.queue_button)
-        layout.addLayout(actions_layout)
+        layout.addWidget(self.generate_button)
 
         self.progress_bar = QProgressBar(self)
         self.progress_bar.setMinimum(0)
@@ -106,6 +99,9 @@ class AnimationWidget(QWidget):
             QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
         )
         layout.addWidget(self.target_layer)
+
+        self.advanced_settings = AdvancedSettingsWidget(supports_batch=False, parent=self)
+        layout.addWidget(self.advanced_settings)
 
         self.preview_area = QLabel(self)
         self.preview_area.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
@@ -143,7 +139,7 @@ class AnimationWidget(QWidget):
                 self.negative_textbox.activated.connect(model.animation.generate),
                 self.generate_button.clicked.connect(model.animation.generate),
             ]
-            self.queue_button.model = model
+            self.advanced_settings.model = model
             self.strength_slider.model = model
             self.control_list.model = model
             self.update_mode()
