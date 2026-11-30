@@ -2,7 +2,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
-from shutil import copy, copytree, ignore_patterns, make_archive
+from shutil import copy, make_archive
 from tempfile import TemporaryDirectory
 from typing import NamedTuple
 
@@ -14,7 +14,7 @@ from ai_diffusion.backend.resources import update_model_checksums
 
 sys.path.append(str(Path(__file__).parent))
 import translation
-from source_package import build_source, write_checksums
+from source_package import build_source, collect_files, write_checksums
 
 root = Path(__file__).parent.parent
 build_dir = root / "builds" / ai_diffusion.__version__
@@ -92,16 +92,24 @@ def build_package():
     with TemporaryDirectory(prefix="package-", dir=staging_root) as temporary:
         package_dir = Path(temporary)
         copy(root / "ai_diffusion.desktop", package_dir)
-        plugin_src = root / "ai_diffusion"
         plugin_dst = package_dir / "ai_diffusion"
+        plugin_dst.mkdir()
 
-        def ignore(path, names):
-            if Path(path) == plugin_src / "websockets":
-                return [name for name in names if name not in ("src", "LICENSE")]
-            return ignore_patterns(".*", "*.pyc", "__pycache__", "debugpy")(path, names)
-
-        copytree(plugin_src, plugin_dst, ignore=ignore)
-        copytree(root / "custom_workflows", plugin_dst / "presets" / "workflows")
+        for name in collect_files(root):
+            path = Path(name)
+            if path.parts[0] == "ai_diffusion":
+                if path.parts[1] == "websockets" and path.parts[2:3] not in (
+                    ("src",),
+                    ("LICENSE",),
+                ):
+                    continue
+                destination = package_dir / path
+            elif path.parts[0] == "custom_workflows":
+                destination = plugin_dst / "presets" / "workflows" / Path(*path.parts[1:])
+            else:
+                continue
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            copy(root / path, destination)
         copy(root / "scripts" / "download_models.py", plugin_dst)
         for name in [
             "LICENSE",

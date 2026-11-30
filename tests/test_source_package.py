@@ -1,5 +1,6 @@
 import hashlib
 import json
+import subprocess
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -44,6 +45,7 @@ def test_extracted_source_rebuilds_without_git(tmp_path: Path):
     with ZipFile(first) as archive:
         archive.extractall(tmp_path / "extracted")
     source = tmp_path / "extracted/krita_ai_diffusion-test-source"
+    (source / "ai_diffusion/local_notes.txt").write_text("not in the manifest")
     rebuilt = build_source(source, "test")
     with ZipFile(rebuilt) as archive:
         manifest = json.loads(archive.read("krita_ai_diffusion-test-source/SOURCE-MANIFEST.json"))
@@ -51,3 +53,21 @@ def test_extracted_source_rebuilds_without_git(tmp_path: Path):
             manifest["files"] == json.loads((source / "SOURCE-MANIFEST.json").read_text())["files"]
         )
     assert not (source / ".git").exists()
+
+
+def test_git_source_excludes_local_artifacts(tmp_path: Path):
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    (tmp_path / ".gitignore").write_text("ai_diffusion/local_settings.json\n")
+    included = ["ai_diffusion/__init__.py", "custom_workflows/example.json"]
+    excluded = [
+        "ai_diffusion/local_settings.json",
+        "ai_diffusion/model.GGUF",
+        "custom_workflows/example.json~",
+        "scripts/downloads/local.txt",
+        "tests/results/local.txt",
+    ]
+    for name in included + excluded:
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("content")
+    assert collect_files(tmp_path) == [".gitignore", *included]

@@ -25,6 +25,31 @@ root_files = {
     ".gitmodules",
 }
 source_folders = {"ai_diffusion", "scripts", "tests", "custom_workflows", "branding", "media"}
+generated_folders = {"__pycache__", "debugpy", "node_modules"}
+local_output_folders = {
+    ("scripts", "downloads"),
+    ("scripts", "docker", "ComfyUI"),
+    ("scripts", "docker", "krita-ai-diffusion"),
+    ("tests", "benchmark"),
+    ("tests", "images", "inpaint"),
+    ("tests", "results"),
+    ("tests", "server"),
+}
+local_suffixes = {
+    ".7z",
+    ".bak",
+    ".ckpt",
+    ".gguf",
+    ".log",
+    ".pyc",
+    ".pyo",
+    ".safetensors",
+    ".sha256",
+    ".swp",
+    ".tmp",
+    ".whl",
+    ".zip",
+}
 
 
 def allowed(path: Path):
@@ -39,32 +64,41 @@ def allowed(path: Path):
         return True
     if path.parts[0] not in source_folders:
         return False
-    if any(part.startswith(".") or part in ("__pycache__", "debugpy") for part in path.parts):
+    if any(part.startswith(".") or part in generated_folders for part in path.parts):
         return False
-    return path.suffix not in (".pyc", ".zip", ".sha256")
+    if any(path.parts[: len(folder)] == folder for folder in local_output_folders):
+        return False
+    return path.suffix.lower() not in local_suffixes and not path.name.endswith("~")
+
+
+def git_files(root: Path):
+    result = subprocess.run(
+        ["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z"],
+        cwd=root,
+        check=True,
+        capture_output=True,
+    )
+    return (Path(p.decode("utf-8")) for p in result.stdout.split(b"\0") if p)
 
 
 def collect_files(root: Path):
-    candidates: set[str] = set()
+    root = root.resolve()
+    candidates: set[Path] = set()
     if (root / ".git").exists():
-        result = subprocess.run(
-            ["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z"],
-            cwd=root,
-            check=True,
-            capture_output=True,
-        )
-        candidates.update(p.decode("utf-8") for p in result.stdout.split(b"\0") if p)
+        candidates.update(git_files(root))
+        websockets = Path("ai_diffusion/websockets")
+        if (root / websockets / ".git").exists():
+            candidates.update(websockets / path for path in git_files(root / websockets))
     elif (root / "SOURCE-MANIFEST.json").exists():
         manifest = json.loads((root / "SOURCE-MANIFEST.json").read_text(encoding="utf-8"))
-        candidates.update(manifest["files"])
+        candidates.update(Path(name) for name in manifest["files"])
     else:
-        candidates.update(p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file())
-    # Submodule contents are part of the released plugin and must accompany its source.
-    runtime = root / "ai_diffusion"
-    if runtime.exists():
-        candidates.update(p.relative_to(root).as_posix() for p in runtime.rglob("*") if p.is_file())
-    candidates.update(name for name in root_files if (root / name).is_file())
-    return sorted(name for name in candidates if allowed(Path(name)) and (root / name).is_file())
+        candidates.update(p.relative_to(root) for p in root.rglob("*") if p.is_file())
+    return sorted(
+        path.as_posix()
+        for path in candidates
+        if allowed(path) and (root / path).is_file() and (root / path).resolve() == root / path
+    )
 
 
 def build_source(root: Path, version: str, output_dir: Path | None = None):

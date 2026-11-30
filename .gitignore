@@ -39,3 +39,12 @@ pyvenv.cfg
 /SHA256SUMS-*.txt
 /krita_ai_diffusion*.zip.sha256
 /.ruff_cache/
+# Local editor backups, logs and temporary files
+*.bak
+*.log
+*.pyo
+*.swp
+*.tmp
+*~
+.env.*
+!.env.example
