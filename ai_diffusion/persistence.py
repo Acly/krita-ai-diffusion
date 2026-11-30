@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 from dataclasses import asdict, dataclass, field
+from datetime import datetime
 from enum import Enum
 from time import time
 from typing import Any
@@ -105,6 +106,7 @@ class _HistoryResult:
     params: JobParams
     kind: JobKind = JobKind.diffusion
     in_use: dict[int, bool] = field(default_factory=dict)
+    timestamp: datetime | None = None
 
     @staticmethod
     def from_dict(data: dict[str, Any]):
@@ -112,6 +114,16 @@ class _HistoryResult:
         data["kind"] = JobKind[data.get("kind", "diffusion")]
         data["in_use"] = {int(k): v for k, v in data.get("in_use", {}).items()}
         return _HistoryResult(**data)
+
+
+def _parse_history_timestamp(value: Any) -> datetime | None:
+    if not isinstance(value, str):
+        return None
+    try:
+        timestamp = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    return timestamp if timestamp.tzinfo is not None else None
 
 
 class ModelSync:
@@ -151,7 +163,17 @@ class ModelSync:
         state["live"] = _serialize(model.live)
         state["animation"] = _serialize(model.animation)
         state["custom"] = _serialize_custom(model.custom)
-        state["history"] = [asdict(h) for h in self._history]
+        history = []
+        history_timestamps = {}
+        for item in self._history:
+            entry = asdict(item)
+            entry.pop("timestamp")
+            history.append(entry)
+            if item.timestamp is not None:
+                history_timestamps[str(item.slot)] = item.timestamp.isoformat()
+        state["history"] = history
+        # Older releases read each history entry as constructor arguments.
+        state["history_timestamps"] = history_timestamps
         state["root"] = _serialize(model.regions)
         state["edit"] = _serialize(model.edit_regions)
         state["control"] = [_serialize(c) for c in model.regions.control]
@@ -182,10 +204,16 @@ class ModelSync:
             for control_state in region_state.get("control", []):
                 _deserialize(region.control.emplace(), control_state)
 
+        history_timestamps = state.get("history_timestamps")
         for result in state.get("history", []):
             item = _HistoryResult.from_dict(result)
             if images_bytes := _find_annotation(model.document, f"result{item.slot}.webp"):
+                if isinstance(history_timestamps, dict):
+                    item.timestamp = _parse_history_timestamp(
+                        history_timestamps.get(str(item.slot))
+                    )
                 job = model.jobs.add_job(Job(item.id, item.kind, item.params))
+                job.timestamp = item.timestamp
                 job.in_use = item.in_use
                 results = ImageCollection.from_bytes(images_bytes, item.offsets)
                 model.jobs.set_results(job, results)
@@ -252,7 +280,9 @@ class ModelSync:
 
         self._model.document.annotate(f"result{slot}.webp", image_data)
         self._history.append(
-            _HistoryResult(job.id or "", slot, image_offsets, job.params, job.kind, job.in_use)
+            _HistoryResult(
+                job.id or "", slot, image_offsets, job.params, job.kind, job.in_use, job.timestamp
+            )
         )
         self._memory_used[slot] = image_data.size()
         self._prune()

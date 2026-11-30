@@ -164,7 +164,8 @@ class HistoryWidget(QListWidget):
             strength = job.params.metadata.get("strength", 1.0)
             strength = f"{strength * 100:.0f}% - " if not is_one(strength) else ""
 
-            header = QListWidgetItem(f"{job.timestamp.astimezone():%H:%M} - {strength}{prompt}")
+            time_prefix = f"{job.timestamp.astimezone():%H:%M} - " if job.timestamp else ""
+            header = QListWidgetItem(f"{time_prefix}{strength}{prompt}")
             header.setFlags(Qt.ItemFlag.NoItemFlags)
             header.setData(Qt.ItemDataRole.UserRole, job.id)
             header.setData(Qt.ItemDataRole.ToolTipRole, job.params.prompt)

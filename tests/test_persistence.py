@@ -3,11 +3,14 @@ document annotations and the plugin's settings.json file."""
 
 from __future__ import annotations
 
+import json
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
 from krita import Document as MockKritaDocument
 from krita import Krita
+from PyQt6.QtCore import QByteArray
 
 from ai_diffusion.backend.api import FillMode, InpaintMode
 from ai_diffusion.document import KritaDocument
@@ -177,8 +180,9 @@ async def test_sync(workflows_dir: Path):
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.parametrize("timestamp_state", ["saved", "legacy", "invalid"])
 @qtapp
-async def test_history(workflows_dir: Path):
+async def test_history(workflows_dir: Path, timestamp_state: str):
     """ModelSync encodes finished job result images into the document annotations and
     restores them (with correct images and metadata) when loaded by a new ModelSync."""
 
@@ -190,6 +194,8 @@ async def test_history(workflows_dir: Path):
     bounds = Bounds(0, 0, 512, 512)
     params = JobParams(bounds=bounds, name="history test", seed=99)
     job1 = model1.jobs.add_job(Job("history-job-1", JobKind.diffusion, params))
+    generated_at = datetime(2025, 8, 9, 1, 12, 34, tzinfo=timezone.utc)
+    job1.timestamp = generated_at
 
     img_a = Image.create(Extent(512, 512), fill=0xFFFF0000)  # red
     img_b = Image.create(Extent(512, 512), fill=0xFF0000FF)  # blue
@@ -203,6 +209,16 @@ async def test_history(workflows_dir: Path):
 
     # Force the state JSON to be written as well
     sync1._save()
+
+    annotation = model1.document.find_annotation("ui.json")
+    assert annotation is not None
+    state = json.loads(annotation.data())
+    assert "timestamp" not in state["history"][0]
+    if timestamp_state != "saved":
+        state.pop("history_timestamps", None)
+        if timestamp_state == "invalid":
+            state["history_timestamps"] = {"0": "invalid-timestamp"}
+        model1.document.annotate("ui.json", QByteArray(json.dumps(state).encode("utf-8")))
 
     # ── restore ───────────────────────────────────────────────────────────
     Krita.instance().setActiveDocument(krita_doc)
@@ -218,6 +234,7 @@ async def test_history(workflows_dir: Path):
     assert restored_job.state is JobState.finished
     assert restored_job.params.name == "history test"
     assert restored_job.params.seed == 99
+    assert restored_job.timestamp == (generated_at if timestamp_state == "saved" else None)
     assert len(restored_job.results) == 2
 
     # Check image content is intact
