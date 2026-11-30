@@ -5,6 +5,7 @@ from PyQt6.QtCore import QTimer
 
 _loop = asyncio.new_event_loop()
 _timer = QTimer()
+_pending_tasks: set[asyncio.Task] = set()
 
 
 def process_python_events():
@@ -34,6 +35,8 @@ def run(future):
     else:
         task = _loop.create_task(future)
     assert task, "Task was not scheduled"
+    _pending_tasks.add(task)
+    task.add_done_callback(_pending_tasks.discard)
     return task
 
 
@@ -46,6 +49,8 @@ def stop():
         _loop.close()
     except Exception:  # noqa
         pass
+    finally:
+        _pending_tasks.clear()
 
 
 def run_until_complete(future: asyncio.Future):
