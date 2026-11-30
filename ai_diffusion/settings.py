@@ -387,12 +387,14 @@ class Settings(QObject):
         "http://127.0.0.1:8000/mcp",
         _("WanGP address with Enable MCP with Web UI turned on"),
     )
-    wangp_video_settings_path: str
-    _wangp_video_settings_path = Setting(
-        _("WanGP video settings JSON"),
+    wangp_video_profiles_folder: str
+    _wangp_video_profiles_folder = Setting(
+        _("WanGP video profiles folder"),
         "",
-        _("Path to the JSON updated by Set Settings as Default in WanGP."),
+        _("Folder containing the video settings saved in WanGP."),
     )
+    wangp_last_video_profile: str
+    _wangp_last_video_profile = Setting("Last WanGP video profile", "")
     wangp_installation_path: str
     _wangp_installation_path = Setting("WanGP installation folder", "")
 
@@ -833,6 +835,15 @@ class Settings(QObject):
         log.info(f"Loading settings from {path}")
         try:
             contents = read_json_with_comments(path)
+            legacy_profile = contents.pop("wangp_video_settings_path", "")
+            if (
+                "wangp_video_profiles_folder" not in contents
+                and isinstance(legacy_profile, str)
+                and legacy_profile.strip()
+            ):
+                profile = Path(legacy_profile)
+                contents["wangp_video_profiles_folder"] = str(profile.parent)
+                contents["wangp_last_video_profile"] = profile.name
             for k, v in contents.items():
                 setting: Setting | None = getattr(Settings, f"_{k}", None)
                 if setting is not None:

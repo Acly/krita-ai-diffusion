@@ -4,7 +4,6 @@ import asyncio
 import time
 from enum import Enum
 from functools import partial
-from pathlib import Path
 
 from PyQt5.QtCore import QEvent, QMetaObject, QObject, QPoint, QSize, Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import (
@@ -20,14 +19,13 @@ from PyQt5.QtGui import (
 )
 from PyQt5.QtWidgets import (
     QCheckBox,
+    QComboBox,
     QDialog,
-    QFileDialog,
     QFrame,
     QHBoxLayout,
     QLabel,
     QLineEdit,
     QMenu,
-    QMessageBox,
     QPlainTextEdit,
     QPushButton,
     QScrollArea,
@@ -57,7 +55,8 @@ from . import theme
 from .control import ControlListWidget
 from .dictation import dictation_row
 from .lora_picker import LoraPickerDialog
-from .settings import settings, wangp_settings_hint
+from .settings import settings
+from .settings_widgets import ComboBoxWheelGuard
 from .wangp import connect_wangp
 from .widget import TextPromptWidget
 
@@ -898,10 +897,27 @@ class ActiveRegionWidget(QFrame):
             )
             images = None
             animation_frame = None
+            animation_source = ""
             if task.uses_image:
-                image = ensure(_canvas_image(model, canvas_selection, box_area))
                 if animation_prompt:
+                    layer = model.layers.active
+                    if layer.is_root or not layer.type.is_image or layer.bounds.is_zero:
+                        self._report_error(_("Choose a non-empty image layer or group."))
+                        return
+                    selection_bounds = model.document.selection_bounds
+                    bounds = selection_bounds or Bounds.from_extent(model.document.extent)
+                    if Bounds.intersection(bounds, layer.bounds).is_zero:
+                        self._report_error(
+                            _("The source layer has no pixels in the selected area.")
+                        )
+                        return
+                    image = layer.get_pixels(bounds)
                     animation_frame = image
+                    animation_source = layer.name
+                    if selection_bounds:
+                        animation_source += " — " + _("Selection")
+                else:
+                    image = ensure(_canvas_image(model, canvas_selection, box_area))
                 if (
                     image.extent.width > describe_max_extent.width
                     or image.extent.height > describe_max_extent.height
@@ -962,7 +978,7 @@ class ActiveRegionWidget(QFrame):
                         _("The language model did not return a valid animation prompt")
                     )
                 elif root.active_model is model:
-                    self._show_animation_prompt(prompt, ensure(animation_frame))
+                    self._show_animation_prompt(prompt, ensure(animation_frame), animation_source)
                 return
 
             if edit_prompt:
@@ -1040,13 +1056,36 @@ class ActiveRegionWidget(QFrame):
             self._enhance_job = None
             self._end_enhance_progress()
 
-    def _show_animation_prompt(self, prompt: str, frame: Image):
+    def _show_animation_prompt(self, prompt: str, frame: Image, source_name: str):
         dialog = QDialog(self)
         dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         dialog.setWindowTitle(_("Generate prompt for video (ext)"))
         layout = QVBoxLayout(dialog)
+        source_row = QHBoxLayout()
+        source_label = QLabel(_("Source layer"), dialog)
+        source = QLineEdit(source_name, dialog)
+        source.setReadOnly(True)
+        source.setToolTip(source_name)
+        source_label.setBuddy(source)
+        source_row.addWidget(source_label)
+        source_row.addWidget(source, 1)
+        layout.addLayout(source_row)
+
+        profile_row = QHBoxLayout()
+        profile_label = QLabel(_("WanGP profile"), dialog)
+        profiles = QComboBox(dialog)
+        ComboBoxWheelGuard(dialog)
+        profiles.setSizeAdjustPolicy(
+            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+        )
+        profile_label.setBuddy(profiles)
+        refresh = QPushButton(_("Refresh"), dialog)
+        profile_row.addWidget(profile_label)
+        profile_row.addWidget(profiles, 1)
+        profile_row.addWidget(refresh)
+        layout.addLayout(profile_row)
+
         editor = QPlainTextEdit(prompt, dialog)
-        editor.setReadOnly(True)
         layout.addWidget(editor)
 
         instruction = QLineEdit(dialog)
@@ -1078,6 +1117,47 @@ class ActiveRegionWidget(QFrame):
         sending_video = False
         video_task: asyncio.Task | None = None
         submitted_video = False
+        profiles_folder = ""
+
+        def update_controls():
+            idle = job is None and not sending_video
+            editor.setReadOnly(not idle)
+            profiles.setEnabled(idle and profiles.currentData() is not None)
+            refresh.setEnabled(idle)
+            modify.setEnabled(idle and bool(editor.toPlainText().strip()))
+            instruction.setEnabled(idle)
+            video.setEnabled(
+                idle and profiles.currentData() is not None and bool(editor.toPlainText().strip())
+            )
+
+        def refresh_profiles():
+            nonlocal profiles_folder
+            profiles_folder = settings.wangp_video_profiles_folder
+            available = wangp.list_video_profiles(profiles_folder)
+            profiles.blockSignals(True)
+            profiles.clear()
+            for profile in available:
+                profiles.addItem(
+                    f"{profile.relative_path} — {profile.type_label}", profile.relative_path
+                )
+            if available:
+                index = profiles.findData(settings.wangp_last_video_profile)
+                profiles.setCurrentIndex(max(0, index))
+                status.clear()
+            elif profiles_folder.strip():
+                profiles.addItem(_("No supported WanGP video profiles found"))
+                status.setText(_("Save a video profile in WanGP and refresh the list."))
+            else:
+                profiles.addItem(_("Select a profiles folder in Settings → Integrations"))
+                status.clear()
+            profiles.blockSignals(False)
+            update_controls()
+
+        def save_profile():
+            if (key := profiles.currentData()) and key != settings.wangp_last_video_profile:
+                settings.wangp_last_video_profile = key
+                settings.save()
+            update_controls()
 
         def on_finished(_result):
             nonlocal closed
@@ -1092,7 +1172,7 @@ class ActiveRegionWidget(QFrame):
         async def apply_instruction():
             nonlocal job
             change = instruction.text().strip()
-            if not change or job is not None:
+            if not change or job is not None or sending_video:
                 return
             if not settings.ollama_model:
                 status.setText(
@@ -1100,11 +1180,9 @@ class ActiveRegionWidget(QFrame):
                 )
                 return
             original = editor.toPlainText()
-            modify.setEnabled(False)
-            instruction.setEnabled(False)
-            video.setEnabled(False)
-            status.setText(_("Generating..."))
+            status.setText(_("Applying changes to the video prompt…"))
             job = ollama.Generation()
+            update_controls()
             try:
                 response = await job.run(
                     f"Current animation prompt:\n{original}\n\nChange requested:\n{change}",
@@ -1115,14 +1193,18 @@ class ActiveRegionWidget(QFrame):
                 if closed:
                     return
                 result = ollama.format_animation_prompt(response)
-                if result:
-                    editor.setPlainText(result)
-                    instruction.clear()
-                    status.clear()
-                else:
+                if not response.strip():
+                    status.setText(_("The language model returned an empty response"))
+                elif not result:
                     status.setText(_("The language model did not return a valid animation prompt"))
+                elif result.split() == original.split():
+                    status.setText(_("The language model did not suggest any prompt changes"))
+                else:
+                    editor.setPlainText(result)
+                    status.setText(_("Video prompt updated"))
             except asyncio.CancelledError:
-                pass
+                if not closed:
+                    status.setText(_("Video prompt modification cancelled"))
             except Exception as e:
                 if not closed:
                     log.exception("Animation prompt modification failed")
@@ -1130,20 +1212,20 @@ class ActiveRegionWidget(QFrame):
             finally:
                 job = None
                 if not closed:
-                    modify.setEnabled(True)
-                    instruction.setEnabled(True)
-                    video.setEnabled(True)
+                    update_controls()
                     instruction.setFocus()
 
         async def send_video():
             nonlocal sending_video, submitted_video
             if sending_video or job is not None:
                 return
+            selected = profiles.currentData()
+            prompt = editor.toPlainText().strip()
+            if not selected or not prompt:
+                return
             sending_video = True
             submitted_video = False
-            video.setEnabled(False)
-            modify.setEnabled(False)
-            instruction.setEnabled(False)
+            update_controls()
 
             def show_status(message: str):
                 if not closed:
@@ -1154,39 +1236,25 @@ class ActiveRegionWidget(QFrame):
                 submitted_video = True
 
             try:
+                available = (
+                    wangp.list_video_profiles(profiles_folder)
+                    if profiles_folder == settings.wangp_video_profiles_folder
+                    else []
+                )
+                profile = next((item for item in available if item.relative_path == selected), None)
+                if profile is None:
+                    refresh_profiles()
+                    show_status(_("The selected WanGP profile is no longer available."))
+                    return
+                save_profile()
                 wan_client = await connect_wangp(dialog, show_status, lambda: closed)
                 if wan_client is None or closed:
                     return
-                filename = settings.wangp_video_settings_path.strip()
-                if not filename:
-                    hint = QMessageBox(dialog)
-                    hint.setWindowTitle(_("Select WanGP video settings JSON"))
-                    hint.setTextFormat(Qt.TextFormat.RichText)
-                    hint.setTextInteractionFlags(Qt.TextInteractionFlag.TextBrowserInteraction)
-                    hint.setText(wangp_settings_hint())
-                    hint.addButton(QMessageBox.StandardButton.Ok)
-                    hint.addButton(QMessageBox.StandardButton.Cancel)
-                    if hint.exec_() != QMessageBox.StandardButton.Ok:
-                        return
-                    filename, _filter = QFileDialog.getOpenFileName(
-                        dialog,
-                        _("Select WanGP video settings JSON"),
-                        str(Path(settings.wangp_installation_path) / "settings")
-                        if settings.wangp_installation_path
-                        else "",
-                        "JSON (*.json)",
-                    )
-                    if not filename:
-                        return
-                video_settings = wangp.read_video_settings(Path(filename))
-                if filename != settings.wangp_video_settings_path:
-                    settings.wangp_video_settings_path = filename
-                    settings.save()
                 client = root.connection.client_if_connected
                 await wangp.generate_video(
                     wan_client,
-                    video_settings,
-                    editor.toPlainText().strip(),
+                    profile.settings,
+                    prompt,
                     bytes(frame.to_bytes()),
                     client if isinstance(client, ComfyClient) else None,
                     show_status,
@@ -1200,9 +1268,7 @@ class ActiveRegionWidget(QFrame):
             finally:
                 sending_video = False
                 if not closed:
-                    video.setEnabled(True)
-                    modify.setEnabled(True)
-                    instruction.setEnabled(True)
+                    update_controls()
 
         def start_modification():
             if instruction.text().strip() and job is None and not sending_video:
@@ -1213,6 +1279,10 @@ class ActiveRegionWidget(QFrame):
             if not sending_video and job is None:
                 video_task = eventloop.run(send_video())
 
+        profiles.currentIndexChanged.connect(save_profile)
+        refresh.clicked.connect(refresh_profiles)
+        editor.textChanged.connect(update_controls)
+        refresh_profiles()
         video.clicked.connect(start_video)
         modify.clicked.connect(start_modification)
         instruction.returnPressed.connect(start_modification)

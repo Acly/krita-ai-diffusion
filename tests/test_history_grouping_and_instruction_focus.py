@@ -1,16 +1,35 @@
 from dataclasses import replace
+from unittest.mock import Mock
 
 import pytest
+from krita import Krita
 from PyQt5.QtCore import QEvent, Qt
 from PyQt5.QtGui import QKeyEvent, QTextCursor
 from PyQt5.QtWidgets import QApplication, QWidget
 
+from ai_diffusion.document import KritaDocument
 from ai_diffusion.files import FileCollection, FileLibrary
 from ai_diffusion.image import Bounds
 from ai_diffusion.model.jobs import JobParams
-from ai_diffusion.ui.generation import HistoryWidget
+from ai_diffusion.ui.generation import GenerationWidget, HistoryWidget
 from ai_diffusion.ui.region import InstructionDialog
 from ai_diffusion.ui.widget import TextPromptWidget
+
+
+def test_generate_options_ignore_closing_document(monkeypatch):
+    native = Krita.instance().openDocument("")
+    document = KritaDocument.active()
+    assert document is not None and document.is_valid
+    monkeypatch.setattr(native, "activeNode", lambda: None)
+    monkeypatch.setattr(native, "rootNode", lambda: None)
+
+    widget = Mock()
+    widget.model.has_document = True
+    widget.model.document = document
+    widget.model.layers = document.layers
+    GenerationWidget.update_generate_options(widget)
+
+    widget._update_pose_studio.assert_not_called()
 
 
 def test_history_groups_matching_runs_and_wildcard_batch():

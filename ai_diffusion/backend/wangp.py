@@ -1,7 +1,11 @@
 import asyncio
 import json
+import math
+import os
 import re
+import stat
 from collections.abc import Callable
+from dataclasses import dataclass
 from ipaddress import ip_address
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit
@@ -217,50 +221,203 @@ class WanGPClient:
 _video_lock = asyncio.Lock()
 
 
+# Only forward generation controls understood by this integration. Media inputs,
+# filesystem destinations, overrides and plugin parameters are supplied separately or omitted.
+_video_number_fields = [
+    "video_length",
+    "duration_seconds",
+    "pause_seconds",
+    "batch_size",
+    "seed",
+    "num_inference_steps",
+    "num_inference_steps2",
+    "guidance_scale",
+    "guidance2_scale",
+    "guidance3_scale",
+    "switch_threshold",
+    "switch_threshold2",
+    "guidance_phases",
+    "model_switch_phase",
+    "alt_guidance_scale",
+    "alt_scale",
+    "audio_guidance_scale",
+    "audio_scale",
+    "flow_shift",
+    "embedded_guidance_scale",
+    "repeat_generation",
+    "multi_images_gen_type",
+    "skip_steps_multiplier",
+    "skip_steps_start_step_perc",
+    "denoising_strength",
+    "motion_amplitude",
+    "sliding_window_size",
+    "sliding_window_overlap",
+    "sub_parallel_window_size",
+    "sub_parallel_window_overlap",
+    "sliding_window_color_correction_strength",
+    "sliding_window_overlap_noise",
+    "sliding_window_discard_last_frames",
+    "sliding_window_trim_first_frames",
+    "film_grain_intensity",
+    "film_grain_saturation",
+    "RIFLEx_setting",
+    "NAG_scale",
+    "NAG_tau",
+    "NAG_alpha",
+    "perturbation_switch",
+    "perturbation_start_perc",
+    "perturbation_end_perc",
+    "apg_switch",
+    "cfg_star_switch",
+    "cfg_zero_step",
+    "attention_sparsity",
+    "temperature",
+    "top_p",
+    "top_k",
+    "min_frames_if_references",
+]
+_video_text_fields = {
+    "resolution": r"[0-9]{1,5}x[0-9]{1,5}",
+    "force_fps": r"[0-9.]*",
+    "custom_sigmas": r"[0-9., eE+-]*",
+    "loras_multipliers": r"[0-9., |:; eE+-]*",
+    "sample_solver": r"[a-zA-Z0-9_+ -]*",
+    "multi_prompts_gen_type": r"[A-Z]*",
+    "skip_steps_cache_type": r"[a-zA-Z0-9_ -]*",
+    "speakers_locations": r"[0-9 :.,%-]*",
+}
+_max_profile_bytes = 128 * 1024
+_profile_filename = re.compile(r"([a-zA-Z0-9][a-zA-Z0-9_-]{0,127})_settings\.json")
+
+
+@dataclass
+class VideoProfile:
+    relative_path: str
+    type_label: str
+    settings: dict
+
+
+def _is_link(path: Path):
+    info = path.lstat()
+    return stat.S_ISLNK(info.st_mode) or bool(
+        getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+    )
+
+
 def read_video_settings(path: Path):
-    try:
-        saved = json.loads(path.read_text(encoding="utf-8-sig"))
-    except (OSError, ValueError) as e:
-        raise ValueError(_("Could not read the selected WanGP settings JSON.")) from e
-    if not isinstance(saved, dict):
-        raise TypeError(_("Select a WanGP video settings JSON file."))
-    model_type = saved.get("model_type")
-    if not model_type and path.name.endswith("_settings.json"):
-        model_type = path.stem.removesuffix("_settings")
-    if not isinstance(model_type, str) or not model_type.strip():
-        raise ValueError(_("The WanGP settings file does not identify a model."))
-    for key in (
-        "template",
-        "client_id",
-        "prompt",
-        "alt_prompt",
-        "image_start",
-        "image_end",
-        "image_refs",
-        "image_guide",
-        "image_mask",
-        "video_guide",
-        "video_guide2",
-        "video_guide3",
-        "video_mask",
-        "video_source",
-        "audio_guide",
-        "audio_guide2",
-        "audio_guide3",
-        "audio_source",
-        "replace_voice_sample",
-        "replace_voice_sample2",
-        "custom_guide",
-        "postprocessing_reference_images",
+    match = _profile_filename.fullmatch(path.name)
+    if match is None or _is_link(path) or not path.is_file():
+        raise ValueError("Invalid WanGP profile filename")
+    with path.open("rb") as file:
+        data = file.read(_max_profile_bytes + 1)
+    if len(data) > _max_profile_bytes:
+        raise ValueError("WanGP profile is too large")
+    saved = json.loads(data.decode("utf-8-sig"))
+    if (
+        not isinstance(saved, dict)
+        or type(saved.get("image_mode")) is not int
+        or saved["image_mode"] != 0
     ):
-        saved.pop(key, None)
-    return {
-        **saved,
+        raise ValueError("Expected a WanGP video profile")
+    for key in ("video_length", "num_inference_steps"):
+        if type(saved.get(key)) is not int or saved[key] <= 0:
+            raise ValueError(f"Invalid WanGP profile field: {key}")
+    model_type = saved.get("model_type", match[1])
+    if not isinstance(model_type, str) or not re.fullmatch(
+        r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}", model_type
+    ):
+        raise ValueError("Invalid WanGP model type")
+    result = {
         "model_type": model_type,
         "image_mode": 0,
         "image_prompt_type": "S",
         "prompt_enhancer": "",
     }
+    for key in _video_number_fields:
+        if key in saved:
+            value = saved[key]
+            if type(value) not in (int, float) or abs(value) > 2**63 or not math.isfinite(value):
+                raise ValueError(f"Invalid WanGP profile field: {key}")
+            result[key] = value
+    for key, pattern in _video_text_fields.items():
+        if key in saved:
+            value = saved[key]
+            if key == "force_fps" and type(value) in (int, float):
+                value = str(value)
+            if not isinstance(value, str) or len(value) > 4096 or not re.fullmatch(pattern, value):
+                raise ValueError(f"Invalid WanGP profile field: {key}")
+            result[key] = saved[key]
+    if isinstance(negative := saved.get("negative_prompt"), str) and len(negative) <= 16384:
+        result["negative_prompt"] = negative
+    if "activated_loras" in saved:
+        loras = saved["activated_loras"]
+        basename = r"[a-zA-Z0-9][a-zA-Z0-9_. -]{0,199}"
+        upstream = r"https://huggingface\.co/DeepBeepMeep/[a-zA-Z0-9_-]+/resolve/main/loras/"
+        if (
+            not isinstance(loras, list)
+            or len(loras) > 64
+            or any(
+                not isinstance(item, str)
+                or not re.fullmatch(rf"(?:{basename}|{upstream}{basename}\.safetensors)", item)
+                or ".." in item
+                for item in loras
+            )
+        ):
+            raise ValueError("Invalid WanGP LoRA reference")
+        result["activated_loras"] = loras
+    if isinstance(layers := saved.get("perturbation_layers"), list) and all(
+        type(layer) is int and 0 <= layer <= 1024 for layer in layers
+    ):
+        result["perturbation_layers"] = layers
+    if isinstance(custom := saved.get("custom_settings"), dict):
+        result["custom_settings"] = {
+            key: custom[key]
+            for key in ("h3_mask_mode", "audio_refinement")
+            if isinstance(custom.get(key), str)
+            and re.fullmatch(r"[a-zA-Z0-9_ -]{1,64}", custom[key])
+        }
+    label = saved.get("type")
+    if not isinstance(label, str):
+        label = ""
+    label = "".join(c for c in label[:160] if c.isprintable()).strip()
+    return label or model_type, result
+
+
+def list_video_profiles(folder: str):
+    if not folder.strip():
+        return []
+    try:
+        configured = Path(folder.strip())
+        if not configured.is_absolute():
+            return []
+        root = configured.resolve(strict=True)
+    except (OSError, ValueError, RuntimeError):
+        return []
+    profiles: list[VideoProfile] = []
+    for directory, subdirs, files in os.walk(root):
+        parent = Path(directory)
+        subdirs[:] = [
+            name
+            for name in sorted(subdirs, key=str.casefold)
+            if _is_safe_profile_path(parent / name, root)
+        ]
+        for filename in files:
+            path = parent / filename
+            if not _profile_filename.fullmatch(filename) or not _is_safe_profile_path(path, root):
+                continue
+            try:
+                label, values = read_video_settings(path)
+            except (OSError, ValueError, RecursionError):
+                continue
+            profiles.append(VideoProfile(path.relative_to(root).as_posix(), label, values))
+    return sorted(profiles, key=lambda profile: profile.relative_path.casefold())
+
+
+def _is_safe_profile_path(path: Path, root: Path):
+    try:
+        return not _is_link(path) and path.resolve(strict=True).is_relative_to(root)
+    except (OSError, ValueError, RuntimeError):
+        return False
 
 
 async def generate_video(

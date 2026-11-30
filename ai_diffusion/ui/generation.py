@@ -2034,6 +2034,9 @@ class GenerationWidget(QWidget):
             button.setEnabled(enabled)
 
     def update_generate_options(self):
+        if self.model.has_document and not self.model.document.is_valid:
+            return
+
         self._update_pose_studio()
         self._update_pov()
         self.moss_box_button.setVisible(self.model.arch is Arch.moss)

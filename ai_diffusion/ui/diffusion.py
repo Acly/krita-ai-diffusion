@@ -241,10 +241,13 @@ class WelcomeWidget(QWidget):
         info = QLabel(
             "<a href='https://www.interstice.cloud'>Interstice.cloud</a> | "
             + "<a href='https://github.com/Acly/krita-ai-diffusion'>GitHub Project</a> | "
+            + "<a href='https://github.com/Teutonick/krita-ai-diffusion-all-in-one'>Teutonick GitHub</a> | "
             + "<a href='https://discord.gg/pWyzHfHHhU'>Discord</a>",
             self,
         )
         info.setOpenExternalLinks(True)
+        info.setWordWrap(True)
+        info.setAlignment(Qt.AlignmentFlag.AlignRight)
 
         layout.addLayout(header_layout)
         layout.addSpacing(12)
@@ -252,7 +255,7 @@ class WelcomeWidget(QWidget):
         layout.addWidget(self._news_widget)
         layout.addWidget(self._connection_widget)
         layout.addSpacing(24)
-        layout.addWidget(info, 0, Qt.AlignmentFlag.AlignRight)
+        layout.addWidget(info)
         layout.addStretch()
 
         self.update_content()

@@ -7,7 +7,7 @@ from aiohttp import web
 
 from ai_diffusion.backend import wangp
 from ai_diffusion.backend.comfy_client import ComfyClient
-from ai_diffusion.backend.wangp import WanGPClient, generate_video, read_video_settings
+from ai_diffusion.backend.wangp import WanGPClient, generate_video, list_video_profiles
 
 from .conftest import qtapp
 
@@ -162,20 +162,42 @@ async def test_wangp_submission(outcome):
 
 
 def test_wangp_reads_latest_saved_settings_without_reusing_media(tmp_path):
-    source = tmp_path / "minimax_h3_fl2va_pruned_pdd_settings.json"
+    nested = tmp_path / "presets"
+    nested.mkdir()
+    source = nested / "minimax_h3_fl2va_pruned_pdd_settings.json"
     saved = {
+        "type": "MiniMax H3 FL2VA",
+        "image_mode": 0,
+        "video_length": 107,
         "num_inference_steps": 8,
         "image_prompt_type": "",
         "prompt": "Previous prompt",
         "image_start": "old.png",
+        "output_filename": "../outside.mp4",
+        "overrides": {"url": "https://example.test/payload"},
     }
     source.write_text(json.dumps(saved), encoding="utf-8")
-    assert read_video_settings(source)["num_inference_steps"] == 8
+    (nested / "unrelated.json").write_text(json.dumps(saved), encoding="utf-8")
+    (nested / "image_settings.json").write_text(
+        json.dumps({**saved, "image_mode": 1}), encoding="utf-8"
+    )
+    (nested / "invalid_settings.json").write_text("{", encoding="utf-8")
+    (nested / "unsafe_settings.json").write_text(
+        json.dumps({**saved, "activated_loras": ["../outside.safetensors"]}),
+        encoding="utf-8",
+    )
+    (profile,) = list_video_profiles(str(tmp_path))
+    assert profile.relative_path == "presets/" + source.name
+    assert profile.type_label == "MiniMax H3 FL2VA"
+    assert profile.settings["num_inference_steps"] == 8
+
     saved.update(num_inference_steps=2, activated_loras=["minimax_h3_pi_2step_lora_bf16"])
     source.write_text(json.dumps(saved), encoding="utf-8")
-    assert read_video_settings(source) == {
+    (profile,) = list_video_profiles(str(tmp_path))
+    assert profile.settings == {
         "model_type": "minimax_h3_fl2va_pruned_pdd",
         "image_mode": 0,
+        "video_length": 107,
         "num_inference_steps": 2,
         "image_prompt_type": "S",
         "activated_loras": ["minimax_h3_pi_2step_lora_bf16"],

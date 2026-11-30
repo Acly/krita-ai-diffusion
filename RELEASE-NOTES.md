@@ -1,4 +1,22 @@
-# 1.53.0-all-in-one.103 — krita-ai-diffusion-all-in-one
+# 1.53.0-all-in-one.107 — krita-ai-diffusion-all-in-one
+
+- The video prompt dialog reports the result of AI edits and keeps the instruction available for reuse.
+
+## 1.53.0-all-in-one.106
+
+- The video prompt dialog shows the active Krita layer and uses its pixels for prompt analysis and the frame sent to WanGP.
+
+## 1.53.0-all-in-one.105
+
+- Fixed an error in the generation panel when Krita closes a document and its layers are already unavailable.
+
+## 1.53.0-all-in-one.104
+
+- The video prompt dialog supports direct editing, shows the source image name, and remembers the selected WanGP video profile.
+- WanGP integration scans the configured folder and its subfolders for video profiles and forwards only supported settings.
+- The connection screen links to the Teutonick fork.
+
+## 1.53.0-all-in-one.103
 
 - Live Resolution now updates when switching model architectures and when opening the queue panel.
 - Seed controls disconnect from the document model automatically when Qt destroys them during shutdown.

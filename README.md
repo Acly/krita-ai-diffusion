@@ -198,13 +198,15 @@ video model.
    MCP URL, enter it under **Settings → Integrations → WanGP Video**.
    [Enable MCP in the WanGP web UI](https://github.com/deepbeepmeep/WanGP/blob/main/docs/API.md#mcp-server-inside-the-web-ui)
 3. In WanGP’s **Generate** tab, choose your video model and settings, then click
-   **Set Settings as Default**. On the first send from Krita, select the model’s
-   `settings/<model_type>_settings.json` relative to the WanGP installation
-   folder. If WanGP was started with `--settings`, use that directory. Krita
-   rereads the file on each send. To change models, select the corresponding
-   file under **Settings → Integrations → WanGP Video**.
-4. In Krita’s **AI** menu, choose **Generate prompt for video (ext)**. Review
-   the prompt and click **Generate Video in WanGP**. Track the result in WanGP.
+   **Set Settings as Default**. Under **Settings → Integrations → WanGP Video**,
+   select the WanGP installation’s `settings` folder or the directory passed to
+   `--settings`.
+4. Select the source layer in Krita and choose **Generate prompt for video (ext)**
+   from the **AI** menu. Check the source layer, edit the prompt, and choose a
+   **WanGP profile**. The list
+   includes supported video settings in subfolders and remembers your choice.
+   Krita rereads the profile when you click **Generate Video in WanGP**.
+   Track the result in WanGP.
    If local MCP is unavailable on Windows, the dialog can start WanGP from the
    selected installation folder or help you enable MCP in an open instance.
    If ComfyUI is connected, Krita waits for its server queue to drain and for

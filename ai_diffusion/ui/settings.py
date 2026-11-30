@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from html import escape
+from pathlib import Path
 
 from krita import Krita
 from PyQt5.QtCore import QMetaObject, QSize, Qt, QUrl, pyqtSignal
@@ -18,6 +19,7 @@ from PyQt5.QtWidgets import (
     QCheckBox,
     QComboBox,
     QDialog,
+    QFileDialog,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -841,11 +843,8 @@ def wangp_mcp_hint():
 def wangp_settings_hint():
     saved_settings = _(
         "In WanGP's Generate tab, select the video model, apply your settings, "
-        "and click Set Settings as Default. From the WanGP installation folder, open "
-        "settings/<model_type>_settings.json. For example, "
-        "settings/minimax_h3_fl2va_PinkCherry_settings.json belongs to MiniMax H3 FL2VA Pink Cherry. "
-        "If WanGP was started with --settings, look in that folder instead. "
-        "Select the file for your model once. Krita reads it again on each send."
+        "and click Set Settings as Default. Select WanGP's settings folder here, or the "
+        "folder passed to --settings. Choose the video profile in the video prompt window."
     )
     return f"{wangp_mcp_hint()}<p>{escape(saved_settings)}</p>"
 
@@ -917,9 +916,24 @@ class IntegrationSettings(SettingsTab):
             _("Generate video from an animation prompt using saved WanGP Generate settings."),
         )
         self.add("wangp_mcp_url", TextSetting(S._wangp_mcp_url, parent=self))
-        self.add(
-            "wangp_video_settings_path", TextSetting(S._wangp_video_settings_path, parent=self)
+        profiles_folder = TextSetting(S._wangp_video_profiles_folder, parent=self)
+
+        def browse_profiles():
+            start = profiles_folder.value or settings.wangp_installation_path
+            if not profiles_folder.value and start:
+                start = str(Path(start) / "settings")
+            folder = QFileDialog.getExistingDirectory(
+                self, _("Select WanGP video profiles folder"), start
+            )
+            if folder:
+                profiles_folder.value = folder
+
+        profiles_folder.add_button(
+            util.ensure(self.style()).standardIcon(QStyle.StandardPixmap.SP_DirOpenIcon),
+            _("Select WanGP video profiles folder"),
+            browse_profiles,
         )
+        self.add("wangp_video_profiles_folder", profiles_folder)
         wangp_hint = QLabel(wangp_settings_hint(), self)
         wangp_hint.setTextFormat(Qt.TextFormat.RichText)
         wangp_hint.setOpenExternalLinks(True)
