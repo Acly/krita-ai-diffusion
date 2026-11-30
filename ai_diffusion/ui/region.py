@@ -1099,6 +1099,12 @@ class ActiveRegionWidget(QFrame):
         modify = QPushButton(_("Modify animation with instruction"), dialog)
         layout.addWidget(modify)
 
+        video_status = QLabel(dialog)
+        video_status.setTextFormat(Qt.TextFormat.PlainText)
+        video_status.setWordWrap(True)
+        video_status.hide()
+        layout.addWidget(video_status)
+
         buttons = QHBoxLayout()
         buttons.addStretch()
         copy = QPushButton(_("Copy"), dialog)
@@ -1217,25 +1223,30 @@ class ActiveRegionWidget(QFrame):
 
         async def send_video():
             nonlocal sending_video, submitted_video
-            if sending_video or job is not None:
-                return
-            selected = profiles.currentData()
-            prompt = editor.toPlainText().strip()
-            if not selected or not prompt:
-                return
-            sending_video = True
-            submitted_video = False
-            update_controls()
+            task = asyncio.current_task()
 
             def show_status(message: str):
-                if not closed:
-                    status.setText(message)
+                if not closed and task is video_task:
+                    video_status.setText(message)
+                    video_status.setVisible(bool(message))
 
             def mark_submitted():
                 nonlocal submitted_video
                 submitted_video = True
 
+            def mark_queued():
+                nonlocal sending_video
+                sending_video = False
+                if not closed:
+                    update_controls()
+
             try:
+                if closed or job is not None:
+                    return
+                selected = profiles.currentData()
+                prompt = editor.toPlainText().strip()
+                if not selected or not prompt:
+                    return
                 available = (
                     wangp.list_video_profiles(profiles_folder)
                     if profiles_folder == settings.wangp_video_profiles_folder
@@ -1259,6 +1270,7 @@ class ActiveRegionWidget(QFrame):
                     client if isinstance(client, ComfyClient) else None,
                     show_status,
                     on_submit=mark_submitted,
+                    on_queued=mark_queued,
                 )
             except asyncio.CancelledError:
                 pass
@@ -1266,17 +1278,21 @@ class ActiveRegionWidget(QFrame):
                 log.warning("WanGP video request failed (%s)", type(e).__name__)
                 show_status(_("WanGP video request failed") + f": {e}")
             finally:
-                sending_video = False
-                if not closed:
-                    update_controls()
+                if task is video_task:
+                    sending_video = False
+                    if not closed:
+                        update_controls()
 
         def start_modification():
             if instruction.text().strip() and job is None and not sending_video:
                 eventloop.run(apply_instruction())
 
         def start_video():
-            nonlocal video_task
+            nonlocal video_task, sending_video, submitted_video
             if not sending_video and job is None:
+                sending_video = True
+                submitted_video = False
+                update_controls()
                 video_task = eventloop.run(send_video())
 
         profiles.currentIndexChanged.connect(save_profile)

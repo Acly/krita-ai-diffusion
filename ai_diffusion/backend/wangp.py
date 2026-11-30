@@ -218,7 +218,8 @@ class WanGPClient:
             await asyncio.sleep(2)
 
 
-_video_lock = asyncio.Lock()
+_video_submit_lock = asyncio.Lock()
+_video_gpu_users: dict[ComfyClient, int] = {}
 
 
 # Only forward generation controls understood by this integration. Media inputs,
@@ -351,7 +352,7 @@ def read_video_settings(path: Path):
         result["negative_prompt"] = negative
     if "activated_loras" in saved:
         loras = saved["activated_loras"]
-        basename = r"[a-zA-Z0-9][a-zA-Z0-9_. -]{0,199}"
+        basename = r"[a-zA-Z0-9][a-zA-Z0-9_.+ -]{0,199}"
         upstream = r"https://huggingface\.co/DeepBeepMeep/[a-zA-Z0-9_-]+/resolve/main/loras/"
         if (
             not isinstance(loras, list)
@@ -429,23 +430,25 @@ async def generate_video(
     status: Callable[[str], None],
     *,
     on_submit: Callable[[], None] | None = None,
+    on_queued: Callable[[], None] | None = None,
 ):
-    if _video_lock.locked():
+    if _video_submit_lock.locked():
         raise RuntimeError(_("A WanGP video request is already in progress."))
-    async with _video_lock:
-        await client.resolve_workspace()
-        image_start = await client.upload_frame(png)
-        del png
-        settings = {
-            **video_settings,
-            "prompt": prompt,
-            "image_start": image_start,
-            "prompt_enhancer": "",
-        }
-        can_delete = True
-        paused = False
-        cleanup_failed = False
-        try:
+    image_start = None
+    can_delete = True
+    paused = False
+    cleanup_failed = False
+    try:
+        async with _video_submit_lock:
+            await client.resolve_workspace()
+            image_start = await client.upload_frame(png)
+            del png
+            settings = {
+                **video_settings,
+                "prompt": prompt,
+                "image_start": image_start,
+                "prompt_enhancer": "",
+            }
             validation = await client.call("wangp_validate", settings=settings)
             if not validation.get("valid"):
                 raise RuntimeError(
@@ -454,10 +457,14 @@ async def generate_video(
                     + str(validation.get("diagnostics", ""))
                 )
             if comfy is not None:
-                comfy.pause_for_video(True)
+                users = _video_gpu_users.get(comfy, 0)
+                if users == 0:
+                    comfy.pause_for_video(True)
+                _video_gpu_users[comfy] = users + 1
                 paused = True
-                status(_("Waiting for ComfyUI to release GPU memory…"))
-                await comfy.release_gpu_for_video()
+                if users == 0:
+                    status(_("Waiting for ComfyUI to release GPU memory…"))
+                    await comfy.release_gpu_for_video()
             request_id = uuid4().hex
             # A request without an acknowledgment can still be queued on the server.
             if on_submit:
@@ -477,33 +484,41 @@ async def generate_video(
                     "wangp_generate", settings=settings, wait=False, request_id=request_id
                 )
             job_id = result["job_id"]
-            status(_("Video queued in WanGP") + f" ({job_id})")
-            try:
-                result = await client.wait_for_video(job_id, status)
-            except RuntimeError as e:
-                if not any(reason in str(e) for reason in _missing_workspace_errors):
-                    raise
-                raise RuntimeError(
-                    _(
-                        "WanGP accepted the video, but its workspace is no longer available. "
-                        "Check the WanGP queue for job"
-                    )
-                    + f" {job_id}"
-                ) from e
-            can_delete = result["status"] != "unknown_after_restart"
-            if result["status"] != "done":
-                raise RuntimeError(_("WanGP video ended with status") + f" {result['status']}")
-        finally:
-            if comfy is not None and paused:
+
+        status(_("Video queued in WanGP") + f" ({job_id})")
+        if on_queued:
+            on_queued()
+        try:
+            result = await client.wait_for_video(job_id, status)
+        except RuntimeError as e:
+            if not any(reason in str(e) for reason in _missing_workspace_errors):
+                raise
+            raise RuntimeError(
+                _(
+                    "WanGP accepted the video, but its workspace is no longer available. "
+                    "Check the WanGP queue for job"
+                )
+                + f" {job_id}"
+            ) from e
+        can_delete = result["status"] != "unknown_after_restart"
+        if result["status"] != "done":
+            raise RuntimeError(_("WanGP video ended with status") + f" {result['status']}")
+    finally:
+        if comfy is not None and paused:
+            users = _video_gpu_users[comfy] - 1
+            if users:
+                _video_gpu_users[comfy] = users
+            else:
+                del _video_gpu_users[comfy]
                 comfy.pause_for_video(False)
-            if can_delete:
-                try:
-                    await asyncio.wait_for(client.delete_frame(image_start), timeout=10)
-                except Exception:
-                    cleanup_failed = True
-                    log.warning("WanGP temporary frame cleanup was not confirmed")
-        status(
-            _("Video ready in WanGP. Temporary frame cleanup could not be confirmed.")
-            if cleanup_failed
-            else _("Video ready in WanGP")
-        )
+        if can_delete and image_start is not None:
+            try:
+                await asyncio.wait_for(client.delete_frame(image_start), timeout=10)
+            except Exception:
+                cleanup_failed = True
+                log.warning("WanGP temporary frame cleanup was not confirmed")
+    status(
+        _("Video ready in WanGP. Temporary frame cleanup could not be confirmed.")
+        if cleanup_failed
+        else _("Video ready in WanGP")
+    )

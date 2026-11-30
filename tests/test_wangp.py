@@ -191,7 +191,8 @@ def test_wangp_reads_latest_saved_settings_without_reusing_media(tmp_path):
     assert profile.type_label == "MiniMax H3 FL2VA"
     assert profile.settings["num_inference_steps"] == 8
 
-    saved.update(num_inference_steps=2, activated_loras=["minimax_h3_pi_2step_lora_bf16"])
+    loras = ["minimax_h3_pi_2step_lora_bf16", "Motion+Detail H3.safetensors"]
+    saved.update(num_inference_steps=2, activated_loras=loras)
     source.write_text(json.dumps(saved), encoding="utf-8")
     (profile,) = list_video_profiles(str(tmp_path))
     assert profile.settings == {
@@ -200,7 +201,7 @@ def test_wangp_reads_latest_saved_settings_without_reusing_media(tmp_path):
         "video_length": 107,
         "num_inference_steps": 2,
         "image_prompt_type": "S",
-        "activated_loras": ["minimax_h3_pi_2step_lora_bf16"],
+        "activated_loras": loras,
         "prompt_enhancer": "",
     }
 
@@ -289,3 +290,81 @@ async def test_cancel_during_gpu_handoff_cleans_frame_and_releases_request_lock(
     comfy.release_gpu_for_video.side_effect = RuntimeError("handoff unavailable")
     with pytest.raises(RuntimeError, match="handoff unavailable"):
         await generate_video(client, {}, "prompt", b"png", comfy, Mock())
+
+
+@qtapp
+async def test_wangp_queues_another_prompt_while_video_is_running():
+    first_queued = asyncio.Event()
+    second_queued = asyncio.Event()
+    first_done = asyncio.Future()
+    second_done = asyncio.Future()
+
+    async def submit(tool, **kwargs):
+        if tool == "wangp_validate":
+            return {"valid": True}
+        assert tool == "wangp_generate"
+        assert kwargs["wait"] is False
+        return {"job_id": kwargs["settings"]["prompt"]}
+
+    async def wait_first(job_id, status):
+        return await first_done
+
+    async def wait_second(job_id, status):
+        return await second_done
+
+    first_client = Mock(
+        resolve_workspace=AsyncMock(),
+        upload_frame=AsyncMock(return_value="first.png"),
+        delete_frame=AsyncMock(),
+        call=AsyncMock(side_effect=submit),
+        wait_for_video=AsyncMock(side_effect=wait_first),
+    )
+    second_client = Mock(
+        resolve_workspace=AsyncMock(),
+        upload_frame=AsyncMock(return_value="second.png"),
+        delete_frame=AsyncMock(),
+        call=AsyncMock(side_effect=submit),
+        wait_for_video=AsyncMock(side_effect=wait_second),
+    )
+    comfy = Mock(release_gpu_for_video=AsyncMock())
+    first = asyncio.create_task(
+        generate_video(
+            first_client, {}, "First prompt", b"png", comfy, Mock(), on_queued=first_queued.set
+        )
+    )
+    tasks = [first]
+    try:
+        await asyncio.wait_for(first_queued.wait(), timeout=2)
+        second = asyncio.create_task(
+            generate_video(
+                second_client,
+                {},
+                "Edited prompt",
+                b"png",
+                comfy,
+                Mock(),
+                on_queued=second_queued.set,
+            )
+        )
+        tasks.append(second)
+        await asyncio.wait_for(second_queued.wait(), timeout=2)
+        assert not first.done()
+        first_client.wait_for_video.assert_awaited_once()
+        assert second_client.wait_for_video.await_args.args[0] == "Edited prompt"
+        first_client.delete_frame.assert_not_called()
+        second_client.delete_frame.assert_not_called()
+        comfy.release_gpu_for_video.assert_awaited_once()
+
+        first_done.set_result({"status": "done"})
+        await first
+        first_client.delete_frame.assert_awaited_once_with("first.png")
+        assert [call.args for call in comfy.pause_for_video.call_args_list] == [(True,)]
+
+        second_done.set_result({"status": "done"})
+        await second
+        second_client.delete_frame.assert_awaited_once_with("second.png")
+        assert [call.args for call in comfy.pause_for_video.call_args_list] == [(True,), (False,)]
+    finally:
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)

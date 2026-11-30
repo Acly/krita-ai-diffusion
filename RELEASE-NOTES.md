@@ -1,4 +1,9 @@
-# 1.53.0-all-in-one.107 — krita-ai-diffusion-all-in-one
+# 1.53.0-all-in-one.108 — krita-ai-diffusion-all-in-one
+
+- The video prompt dialog unlocks after WanGP accepts a job, so you can edit the prompt and queue another video while generation is active.
+- WanGP profiles can reference LoRA filenames containing a plus sign, including the Pink Cherry profile.
+
+## 1.53.0-all-in-one.107
 
 - The video prompt dialog reports the result of AI edits and keeps the instruction available for reuse.
 
