@@ -180,46 +180,50 @@ the component licenses and the terms applicable to the illustration.
 
 ## Generate videos using WanGP
 
-**Generate prompt for video (ext)** analyzes the canvas or selection as the
-first frame and uses the active prompt as story context. It writes a
-**MiniMax H3 I2VA** prompt with motion, camera direction, and a soundscape.
-The dialog lets you refine the prompt before sending it and the full-resolution
-frame to WanGP. WanGP runs the video generation with a compatible MiniMax H3
-video model.
+Create a video from a Krita layer, extend it from any clip in the project, or
+redo the last extension. WanGP renders the video. The side panel plays the
+original local file with audio, volume control, and a seekable timeline.
 
-![Krita canvas and the MiniMax H3 video prompt dialog with the Generate Video in WanGP button](docs/screenshots/wangp-video-prompt.png)
+![Krita canvas and the MiniMax H3 video prompt editor](docs/screenshots/wangp-video-prompt.png)
 
-1. Install and run **Ollama** separately, install a local vision-capable LLM,
-   and enable **Prompt AI** in Krita under **Settings → Integrations**.
-   Connect to Ollama and select the model. [Prompt AI setup](#prompt-ai) ·
-   [Ollama](https://ollama.com)
-2. In WanGP, enable **Configuration → Agents → Enable MCP with Web UI** and
-   restart WanGP. Krita uses MCP v2.1 over Streamable HTTP. If you changed the
-   MCP URL, enter it under **Settings → Integrations → WanGP Video**.
-   [Enable MCP in the WanGP web UI](https://github.com/deepbeepmeep/WanGP/blob/main/docs/API.md#mcp-server-inside-the-web-ui)
-3. In WanGP’s **Generate** tab, choose your video model and settings, then click
-   **Set Settings as Default**. Under **Settings → Integrations → WanGP Video**,
-   select the WanGP installation’s `settings` folder or the directory passed to
-   `--settings`.
-4. Select the source layer in Krita and choose **Generate prompt for video (ext)**
-   from the **AI** menu. Check the source layer, edit the prompt, and choose a
-   **WanGP profile**. The list
-   includes supported video settings in subfolders and remembers your choice.
-   Krita rereads the profile when you click **Generate Video in WanGP**.
-   Track the result in WanGP.
-   If local MCP is unavailable on Windows, the dialog can start WanGP from the
-   selected installation folder or help you enable MCP in an open instance.
-   If ComfyUI is connected, Krita waits for its server queue to drain and for
-   GPU memory to be released before submitting the video. New image jobs wait
-   until the WanGP job ends.
+For setup, select a vision-capable Ollama model under **Settings → Integrations
+→ Prompt AI**. In WanGP, turn on **Configuration → Agents → Enable MCP with Web
+UI** and restart it. Save a compatible video profile with **Set Settings as
+Default**, then point **Settings → Integrations → WanGP Video** at WanGP's
+`settings` folder or the directory passed to `--settings`. Enter a custom MCP
+URL there if needed. External MCP URLs require HTTPS. [Prompt AI setup](#prompt-ai) ·
+[WanGP MCP setup](https://github.com/deepbeepmeep/WanGP/blob/main/docs/API.md#mcp-server-inside-the-web-ui)
 
-Krita keeps the prompt and frame in memory. WanGP receives the PNG as a scoped
-workspace upload outside the Gallery. Krita deletes the upload after a confirmed
-terminal job state or a preflight rejection. External MCP URLs require HTTPS.
-WanGP controls its own output metadata and queue snapshots. For minimal
-retention, disable source-image embedding and generation metadata in WanGP.
-If the connection drops during upload or a job's outcome cannot be confirmed,
-WanGP may retain its upload or partial file.
+### Generate a first clip
+
+Select an image layer in Krita and choose **AI → Generate prompt for video
+(ext)...**. Prompt AI uses the layer or its selected area and the current image
+prompt to draft motion, camera direction, and sound. Review or edit the draft,
+pick a WanGP profile, then click **Generate Video in WanGP**. Watch the result in
+the side panel. While the project has only its first clip, you can revise the
+prompt and use **Retry Generation** to replace that clip in the project.
+
+### Continue a video
+
+Select the clip you want to extend in the side panel. Optionally describe what
+should happen next, then choose **Prepare Continuation**. Prompt AI drafts the
+next action from the last frame of the selected clip. Review the draft, then
+click **Continue Video** to send WanGP the full source clip. WanGP returns the
+source and its extension as one video. If you continue from an earlier clip,
+Krita asks you to confirm. A successful render replaces the later clips in the
+project, and their files remain in WanGP.
+
+### Redo the last extension
+
+Choose **Edit Last Continuation** to load the prompt used for the last extension.
+Edit it directly or describe what to change and let Prompt AI revise it. Click
+**Retry Last Continue Video** to render that section again from the same source
+clip. The new result replaces the last extension in the project after WanGP
+finishes successfully.
+
+The project stays in memory for the current Krita session. During WanGP
+generation, the first click on Krita's image **Generate** button warns about
+possible slowdowns. Click again to proceed. [Temporary media and retention](#media-stays-temporary-until-you-choose-to-save)
 
 ## Guide the pose and camera
 
