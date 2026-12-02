@@ -1290,7 +1290,6 @@
     "Reading the last frame timed out.": null,
     "Clip {index}": null,
     "FFmpeg is required to read the last frame.": null,
-    "Continue from the last clip in the project": null,
     "Continue Video": null,
     "Could not play the WanGP video.": null,
     "Could not decode the last frame of the WanGP video.": null,
@@ -1316,16 +1315,19 @@
     "Volume": null,
     "Audio playback is unavailable.": null,
     "Mute": null,
-    "New Video Prompt": null,
     "Continuation prompt ready. Click Continue Video to start.": null,
     "Edit the prompt used for the last extension": null,
     "Edit the last continuation prompt and click Retry Last Continue Video.": null,
     "Retry Last Continue Video": null,
     "Source video": null,
     "Edit Last Continuation": null,
-    "Edit the prompt and click Generate Video in WanGP.": null,
     "Prepare Continuation": null,
     "Could not display a frame at this position.": null,
-    "Generate prompt for video (ext)...": null
+    "Generate prompt for video (ext)...": null,
+    "Clear the current project and its draft prompts? The video files in WanGP will be kept.": null,
+    "Continue from clip {index}? If generation succeeds, the following clips will be removed from the project. Their WanGP files will be kept.": null,
+    "Continue From Earlier Clip": null,
+    "Merge the project clips into a new video in WanGP?": null,
+    "Continue from the selected clip in the project": null
   }
 }

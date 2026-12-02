@@ -71,12 +71,17 @@ class MovieProject(QObject):
 
     def save_video(self, clip: MovieClip, source: MovieClip | None, retry: MovieClip | None):
         if retry is None:
+            if source is not None:
+                del self.clips[self.clips.index(source) + 1 :]
             self.clips.append(clip)
         else:
             self.clips[self.clips.index(retry)] = clip
         self.merged = None
         if source is not None:
             self.draft = (source, clip.prompt, clip)
+
+    def can_continue(self, clip: MovieClip | None):
+        return clip is not None and self.clips.index(clip) + 1 < self.limit
 
 
 movie_project = MovieProject()
@@ -576,6 +581,10 @@ class MoviePreview(QWidget):
             self._media_content = QMediaContent
         self.clips.currentIndexChanged.connect(self._select)
         self.hide()
+
+    def selected_clip(self):
+        index = self.clips.currentIndex()
+        return movie_project.clips[index] if 0 <= index < len(movie_project.clips) else None
 
     def refresh(self):
         project = movie_project

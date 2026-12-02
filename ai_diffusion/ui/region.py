@@ -26,6 +26,7 @@ from PyQt5.QtWidgets import (
     QLabel,
     QLineEdit,
     QMenu,
+    QMessageBox,
     QPlainTextEdit,
     QPushButton,
     QScrollArea,
@@ -1125,14 +1126,12 @@ class ActiveRegionWidget(QFrame):
         preview = MoviePreview(dialog)
         columns.addWidget(preview, 1)
         project_buttons = QHBoxLayout()
-        new_video = QPushButton(_("New Video Prompt"), dialog)
         continue_video = QPushButton(_("Prepare Continuation"), dialog)
-        continue_video.setToolTip(_("Continue from the last clip in the project"))
+        continue_video.setToolTip(_("Continue from the selected clip in the project"))
         retry_video = QPushButton(_("Edit Last Continuation"), dialog)
         retry_video.setToolTip(_("Edit the prompt used for the last extension"))
         merge = QPushButton(_("Merge Clips"), dialog)
         clear = QPushButton(_("Clear Video Project"), dialog)
-        project_buttons.addWidget(new_video)
         project_buttons.addWidget(continue_video)
         project_buttons.addWidget(retry_video)
         layout.addLayout(project_buttons)
@@ -1187,10 +1186,11 @@ class ActiveRegionWidget(QFrame):
                 editor.blockSignals(False)
             idle = job is None and not project.busy
             has_room = len(project.clips) < project.limit
-            editor.setReadOnly(not idle)
+            can_edit_prompt = not project.clips or draft_clip is not None
+            editor.setReadOnly(not idle or not can_edit_prompt)
             profiles.setEnabled(idle and profiles.currentData() is not None)
             refresh.setEnabled(idle)
-            modify.setEnabled(idle and bool(editor.toPlainText().strip()))
+            modify.setEnabled(idle and can_edit_prompt and bool(editor.toPlainText().strip()))
             instruction.setEnabled(idle)
             video.setText(
                 _("Retry Last Continue Video")
@@ -1201,12 +1201,11 @@ class ActiveRegionWidget(QFrame):
             )
             video.setEnabled(
                 idle
-                and (has_room or retry is not None)
+                and (not project.clips or retry is not None or project.can_continue(draft_clip))
                 and profiles.currentData() is not None
                 and bool(editor.toPlainText().strip())
             )
-            continue_video.setEnabled(idle and has_room and bool(project.clips))
-            new_video.setEnabled(idle and has_room and draft_clip is not None)
+            video.setVisible(can_edit_prompt)
             retry_video.setEnabled(idle and project.last_continuation() is not None)
             can_merge = len(wangp_movie.latest_video_per_sequence(project.clips)) > 1
             merge.setEnabled(idle and can_merge)
@@ -1218,6 +1217,7 @@ class ActiveRegionWidget(QFrame):
             clear.setEnabled(idle and bool(project.clips))
             was_hidden = preview.isHidden()
             preview.refresh()
+            continue_video.setEnabled(idle and project.can_continue(preview.selected_clip()))
             if (
                 was_hidden
                 and not preview.isHidden()
@@ -1338,7 +1338,7 @@ class ActiveRegionWidget(QFrame):
                     update_controls()
                     instruction.setFocus()
 
-        async def prepare_continuation():
+        async def prepare_continuation(selected_clip: wangp_movie.MovieClip):
             nonlocal displayed_draft, job
             try:
                 if closed:
@@ -1348,10 +1348,9 @@ class ActiveRegionWidget(QFrame):
                         _("No language model selected. Configure one in Settings -> Prompt AI.")
                     )
                     return
-                last = project.clips[-1]
                 direction = instruction.text().strip()
                 show_video_status(_("Reading the last frame…"))
-                next_frame = await wangp_movie.final_frame(last.path, project.installation)
+                next_frame = await wangp_movie.final_frame(selected_clip.path, project.installation)
                 if closed:
                     return
                 show_video_status(_("Writing the continuation prompt…"))
@@ -1385,7 +1384,7 @@ class ActiveRegionWidget(QFrame):
                         _("The language model did not return a valid animation prompt")
                     )
                 displayed_draft = None
-                project.draft = (last, prompt, None)
+                project.draft = (selected_clip, prompt, None)
                 instruction.clear()
                 show_video_status(_("Continuation prompt ready. Click Continue Video to start."))
             except asyncio.CancelledError:
@@ -1480,21 +1479,50 @@ class ActiveRegionWidget(QFrame):
                 project.set_busy(False)
 
         def start_modification():
-            if instruction.text().strip() and job is None and not project.busy:
+            if modify.isEnabled() and instruction.text().strip():
                 eventloop.run(apply_instruction())
+
+        def confirm(title: str, message: str):
+            return (
+                QMessageBox.question(
+                    dialog,
+                    title,
+                    message,
+                    defaultButton=QMessageBox.StandardButton.No,
+                )
+                == QMessageBox.StandardButton.Yes
+            )
 
         def start_video(continuing: bool):
             nonlocal video_task, submitted_video
-            retrying = not continuing and project.draft is not None and project.draft[2] is not None
-            if (
-                not project.busy
-                and job is None
-                and (len(project.clips) < project.limit or retrying)
-            ):
-                submitted_video = False
-                project.set_busy(True)
-                video_task = eventloop.run(prepare_continuation() if continuing else send_video())
-                video_task.add_done_callback(reset_cancelled_video)
+            if continuing:
+                selected_clip = preview.selected_clip()
+                if not continue_video.isEnabled() or selected_clip is None:
+                    return
+                task = prepare_continuation(selected_clip)
+            else:
+                if not video.isEnabled():
+                    return
+                if project.draft is not None:
+                    source_clip, _prompt, retry = project.draft
+                    index = project.clips.index(source_clip) + 1
+                    if (
+                        retry is None
+                        and index < len(project.clips)
+                        and not confirm(
+                            _("Continue From Earlier Clip"),
+                            _(
+                                "Continue from clip {index}? If generation succeeds, the following clips will be removed from the project. Their WanGP files will be kept.",
+                                index=index,
+                            ),
+                        )
+                    ):
+                        return
+                task = send_video()
+            submitted_video = False
+            project.set_busy(True)
+            video_task = eventloop.run(task)
+            video_task.add_done_callback(reset_cancelled_video)
 
         def reset_cancelled_video(task: asyncio.Task):
             if task.cancelled():
@@ -1506,19 +1534,24 @@ class ActiveRegionWidget(QFrame):
                 not project.busy
                 and job is None
                 and len(wangp_movie.latest_video_per_sequence(project.clips)) > 1
+                and confirm(
+                    _("Merge Clips"), _("Merge the project clips into a new video in WanGP?")
+                )
             ):
                 project.set_busy(True)
                 eventloop.run(merge_video())
 
         def clear_project():
+            if not confirm(
+                _("Clear Video Project"),
+                _(
+                    "Clear the current project and its draft prompts? The video files in WanGP will be kept."
+                ),
+            ):
+                return
             instruction.clear()
             project.clear()
             editor.setPlainText(prompt)
-
-        def start_new_video():
-            project.draft = None
-            instruction.clear()
-            show_video_status(_("Edit the prompt and click Generate Video in WanGP."))
 
         def edit_last_continuation():
             if pair := project.last_continuation():
@@ -1530,6 +1563,7 @@ class ActiveRegionWidget(QFrame):
                 )
 
         project.changed.connect(update_controls)
+        preview.clips.currentIndexChanged.connect(update_controls)
         profiles.currentIndexChanged.connect(save_profile)
         refresh.clicked.connect(refresh_profiles)
         editor.textChanged.connect(update_controls)
@@ -1537,7 +1571,6 @@ class ActiveRegionWidget(QFrame):
         refresh_profiles()
         video.clicked.connect(lambda: start_video(False))
         continue_video.clicked.connect(lambda: start_video(True))
-        new_video.clicked.connect(start_new_video)
         retry_video.clicked.connect(edit_last_continuation)
         merge.clicked.connect(start_merge)
         clear.clicked.connect(clear_project)
