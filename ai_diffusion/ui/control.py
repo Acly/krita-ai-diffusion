@@ -1031,7 +1031,8 @@ class DocumentLoraWidget(QWidget):
         self.thumbnail.setPixmap(lora_pixmap(file, THUMBNAIL_HEIGHT))
         warning = lora_style_compatibility_warning(file, self.model.arch) if file else ""
         self.thumbnail.set_warning(warning)
-        tooltip = file.full_name if file else self.id
+        tooltip = "LoRA: "
+        tooltip += file.full_name if file else self.id
         if file and (warnings := lora_warnings(file, self.model.arch)):
             tooltip += "\n" + "\n".join(warnings)
         self.thumbnail.setToolTip(tooltip)
