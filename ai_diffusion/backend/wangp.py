@@ -37,6 +37,7 @@ class WanGPClient:
         self._headers: list[tuple[str, str]] = []
         self._id = 0
         self._agent_context: str | None = None
+        self.workspace_folders: dict[str, str] = {}
 
     async def connect(self, timeout: float = 30):
         self._headers = [("Accept", "application/json, text/event-stream")]
@@ -135,6 +136,7 @@ class WanGPClient:
             context = result["agent_context"]
             self._agent_context = context
         _workspace_contexts[self.url] = context
+        self.workspace_folders = result.get("folders") or {}
 
     async def upload_frame(self, png: bytes):
         filename = f"krita-{uuid4().hex}.png"
@@ -425,12 +427,14 @@ async def generate_video(
     client: WanGPClient,
     video_settings: dict,
     prompt: str,
-    png: bytes,
+    png: bytes | None,
     comfy: ComfyClient | None,
     status: Callable[[str], None],
     *,
     on_submit: Callable[[], None] | None = None,
     on_queued: Callable[[], None] | None = None,
+    keep_workspace: bool = False,
+    video_source: str | None = None,
 ):
     if _video_submit_lock.locked():
         raise RuntimeError(_("A WanGP video request is already in progress."))
@@ -440,15 +444,29 @@ async def generate_video(
     cleanup_failed = False
     try:
         async with _video_submit_lock:
-            await client.resolve_workspace()
-            image_start = await client.upload_frame(png)
+            if not keep_workspace:
+                await client.resolve_workspace()
+            settings = {**video_settings, "prompt": prompt, "prompt_enhancer": ""}
+            if video_source:
+                settings.pop("image_start", None)
+                settings.update(
+                    image_prompt_type="V", video_source=video_source, keep_frames_video_source=""
+                )
+            elif png is not None:
+                upload = asyncio.create_task(client.upload_frame(png))
+                try:
+                    image_start = await asyncio.shield(upload)
+                except asyncio.CancelledError:
+                    # Let an in-flight upload return its path so the finally block can remove it.
+                    try:
+                        image_start = await upload
+                    except Exception:
+                        log.warning("WanGP temporary upload outcome could not be confirmed")
+                    raise
+                settings["image_start"] = image_start
+            else:
+                raise ValueError("A start frame or source video is required")
             del png
-            settings = {
-                **video_settings,
-                "prompt": prompt,
-                "image_start": image_start,
-                "prompt_enhancer": "",
-            }
             validation = await client.call("wangp_validate", settings=settings)
             if not validation.get("valid"):
                 raise RuntimeError(
@@ -522,3 +540,4 @@ async def generate_video(
         if cleanup_failed
         else _("Video ready in WanGP")
     )
+    return result

@@ -312,6 +312,13 @@ For the optional command-line downloader, review the bundled documents before us
 - Make POVs transfers canvas snapshots and results through the local server's RAM
   cache and renders normal maps through process pipes. History entries stay in memory.
   Canvas previews use Krita's preview layer and follow Krita's document save rules.
+- The WanGP movie dialog keeps its project, draft prompts and preview frames in memory.
+  Preview reads the original videos and decodes frames and audio through process pipes.
+  The first generation uploads an isolated source image to WanGP for the duration of the job.
+  The plugin requests its removal once WanGP confirms the job is finished or the request
+  stops before submission. A lost connection can prevent cleanup confirmation.
+  Continued videos use gallery references. WanGP owns its generated videos, job records and
+  any prompt metadata it saves with them.
 - Metadata, tags and favorites may be cached without image files. Explicit image exports,
   accepted model downloads, explicit recipe/Eagle saves and history embedded in `.kra` remain.
 - External/cloud servers and arbitrary custom workflows require explicit session-scoped

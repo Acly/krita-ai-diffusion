@@ -8,12 +8,105 @@ from aiohttp import web
 from ai_diffusion.backend import wangp
 from ai_diffusion.backend.comfy_client import ComfyClient
 from ai_diffusion.backend.wangp import WanGPClient, generate_video, list_video_profiles
+from ai_diffusion.backend.wangp_movie import (
+    MovieClip,
+    latest_video_per_sequence,
+    local_video,
+    merge_clips,
+)
 
 from .conftest import qtapp
 
 
+@qtapp
+async def test_cancel_during_upload_cleans_only_the_returned_frame():
+    started = asyncio.Event()
+    complete = asyncio.Event()
+    path = "@documents/uploads/" + "a" * 32 + "/krita.png"
+    client = Mock(resolve_workspace=AsyncMock(), delete_frame=AsyncMock(), call=AsyncMock())
+
+    async def upload(_png):
+        started.set()
+        await complete.wait()
+        return path
+
+    client.upload_frame = upload
+    task = asyncio.create_task(generate_video(client, {}, "Prompt", b"frame", None, Mock()))
+    await started.wait()
+    task.cancel()
+    complete.set()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+    client.delete_frame.assert_awaited_once_with(path)
+    client.call.assert_not_called()
+
+
+def test_movie_merge_keeps_only_the_latest_full_video_per_sequence(tmp_path):
+    first = MovieClip(tmp_path / "first.mp4", "visual:1", "")
+    separate = MovieClip(tmp_path / "separate.mp4", "visual:2", "")
+    continued = MovieClip(tmp_path / "continued.mp4", "visual:3", "", first.media_id)
+    newest = MovieClip(tmp_path / "newest.mp4", "visual:4", "", continued.media_id)
+    retake = MovieClip(tmp_path / "retake.mp4", "visual:5", "", continued.media_id)
+
+    assert latest_video_per_sequence([first, separate, continued, newest, retake]) == [
+        retake,
+        separate,
+    ]
+
+
+def test_movie_preview_resolves_the_original_workspace_file(tmp_path):
+    client = WanGPClient("http://127.0.0.1:8000/mcp")
+    client.workspace_folders = {"@outputs": str(tmp_path)}
+    original = tmp_path / "source.mp4"
+    original.touch()
+    result = {
+        "gallery_items": [
+            {"media_type": "audio", "media_id": "audio:1", "path": "@outputs/source.wav"},
+            {"media_type": "video", "media_id": "visual:1", "path": "@outputs/source.mp4"},
+        ]
+    }
+
+    assert local_video(client, result, "", "Prompt") == MovieClip(original, "visual:1", "Prompt")
+    assert list(tmp_path.iterdir()) == [original]
+
+
+@qtapp
+async def test_movie_merge_submits_clips_in_project_order(tmp_path):
+    client = WanGPClient("http://127.0.0.1:8000/mcp")
+    client.workspace_folders = {"@outputs": str(tmp_path)}
+    merged = tmp_path / "merged.mp4"
+    merged.touch()
+    client.connect = AsyncMock()
+    client.call = AsyncMock(return_value={"job_id": "merge-job"})
+    client.wait_for_video = AsyncMock(
+        return_value={
+            "status": "done",
+            "result": {
+                "status": "done",
+                "gallery_items": [
+                    {"media_type": "video", "media_id": "visual:3", "path": "@outputs/merged.mp4"}
+                ],
+            },
+        }
+    )
+    clips = [
+        MovieClip(tmp_path / "second-name.mp4", "visual:2", ""),
+        MovieClip(tmp_path / "first-name.mp4", "visual:1", ""),
+    ]
+
+    assert await merge_clips(client, clips, "") == MovieClip(merged, "visual:3", "")
+    client.call.assert_awaited_once_with(
+        "wangp_toolbox",
+        action="merge_videos",
+        arguments={"media_ids": ["visual:2", "visual:1"]},
+        wait=False,
+    )
+
+
 @pytest.mark.parametrize(
-    "outcome", ["done", "cancelled", "invalid", "stale_workspace", "switched_workspace"]
+    "outcome",
+    ["done", "cancelled", "invalid", "stale_workspace", "switched_workspace", "continuation"],
 )
 @qtapp
 async def test_wangp_submission(outcome):
@@ -21,6 +114,11 @@ async def test_wangp_submission(outcome):
     directory = "@documents/uploads/" + "a" * 32
     video_settings = {"model_type": "minimax_h3_fl2va_pruned_pdd", "num_inference_steps": 2}
     settings = {**video_settings, "prompt": "Orbit the subject", "prompt_enhancer": ""}
+    if outcome == "continuation":
+        video_settings.update(image_prompt_type="S", image_start="unused")
+        settings.update(
+            image_prompt_type="V", video_source="visual:source", keep_frames_video_source=""
+        )
     frame = b"start frame PNG"
     comfy = Mock()
     comfy.pause_for_video.side_effect = lambda value: events.append(("pause", value))
@@ -133,7 +231,13 @@ async def test_wangp_submission(outcome):
         if outcome != "invalid":
             if outcome != "cancelled":
                 await generate_video(
-                    client, video_settings, settings["prompt"], frame, comfy, Mock()
+                    client,
+                    video_settings,
+                    settings["prompt"],
+                    None if outcome == "continuation" else frame,
+                    comfy,
+                    Mock(),
+                    video_source="visual:source" if outcome == "continuation" else None,
                 )
             else:
                 with pytest.raises(RuntimeError, match="cancelled"):
@@ -141,15 +245,14 @@ async def test_wangp_submission(outcome):
                         client, video_settings, settings["prompt"], frame, comfy, Mock()
                     )
             assert events == [
-                "uploaded",
+                *([] if outcome == "continuation" else ["uploaded"]),
                 "validated",
                 ("pause", True),
                 "released",
                 "submitted",
                 "finished",
                 ("pause", False),
-                "removed frame",
-                "removed directory",
+                *([] if outcome == "continuation" else ["removed frame", "removed directory"]),
             ]
         else:
             with pytest.raises(RuntimeError, match="could not validate"):

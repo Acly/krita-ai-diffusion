@@ -36,7 +36,7 @@ from PyQt5.QtWidgets import (
 )
 
 from .. import eventloop
-from ..backend import moss_layout, ollama, wangp
+from ..backend import moss_layout, ollama, wangp, wangp_movie
 from ..backend.client import Client
 from ..backend.comfy_client import ComfyClient
 from ..backend.network import NetworkError
@@ -58,6 +58,7 @@ from .lora_picker import LoraPickerDialog
 from .settings import settings
 from .settings_widgets import ComboBoxWheelGuard
 from .wangp import connect_wangp
+from .wangp_movie import MoviePreview, movie_project
 from .widget import TextPromptWidget
 
 
@@ -677,7 +678,7 @@ class ActiveRegionWidget(QFrame):
             _("Describe object/person"), partial(self._enhance, EnhanceTask.describe_subject)
         )
         menu.addAction(
-            _("Generate prompt for video (ext)"),
+            _("Generate prompt for video (ext)..."),
             partial(self._enhance, EnhanceTask.describe, animation_prompt=True),
         )
         self._describe_selection_action = ensure(
@@ -793,6 +794,13 @@ class ActiveRegionWidget(QFrame):
         to_negative: bool = False,
         animation_prompt: bool = False,
     ):
+        if (
+            animation_prompt
+            and movie_project.source
+            and (movie_project.dialog is not None or movie_project.clips or movie_project.busy)
+        ):
+            self._show_animation_prompt(*movie_project.source)
+            return
         if self._enhance_running:
             return
         if not settings.ollama_model:
@@ -1057,10 +1065,19 @@ class ActiveRegionWidget(QFrame):
             self._end_enhance_progress()
 
     def _show_animation_prompt(self, prompt: str, frame: Image, source_name: str):
+        project = movie_project
+        if project.dialog is not None:
+            project.dialog.raise_()
+            project.dialog.activateWindow()
+            return
         dialog = QDialog(self)
+        project.dialog = dialog
+        project.source = (prompt, frame, source_name)
         dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         dialog.setWindowTitle(_("Generate prompt for video (ext)"))
-        layout = QVBoxLayout(dialog)
+        columns = QHBoxLayout(dialog)
+        layout = QVBoxLayout()
+        columns.addLayout(layout, 2)
         source_row = QHBoxLayout()
         source_label = QLabel(_("Source layer"), dialog)
         source = QLineEdit(source_name, dialog)
@@ -1086,7 +1103,7 @@ class ActiveRegionWidget(QFrame):
         layout.addLayout(profile_row)
 
         editor = QPlainTextEdit(prompt, dialog)
-        layout.addWidget(editor)
+        layout.addWidget(editor, 1)
 
         instruction = QLineEdit(dialog)
         instruction.setPlaceholderText(_("Describe the change to the animation..."))
@@ -1105,6 +1122,25 @@ class ActiveRegionWidget(QFrame):
         video_status.hide()
         layout.addWidget(video_status)
 
+        preview = MoviePreview(dialog)
+        columns.addWidget(preview, 1)
+        project_buttons = QHBoxLayout()
+        new_video = QPushButton(_("New Video Prompt"), dialog)
+        continue_video = QPushButton(_("Prepare Continuation"), dialog)
+        continue_video.setToolTip(_("Continue from the last clip in the project"))
+        retry_video = QPushButton(_("Edit Last Continuation"), dialog)
+        retry_video.setToolTip(_("Edit the prompt used for the last extension"))
+        merge = QPushButton(_("Merge Clips"), dialog)
+        clear = QPushButton(_("Clear Video Project"), dialog)
+        project_buttons.addWidget(new_video)
+        project_buttons.addWidget(continue_video)
+        project_buttons.addWidget(retry_video)
+        layout.addLayout(project_buttons)
+        project_actions = QHBoxLayout()
+        project_actions.addWidget(merge)
+        project_actions.addWidget(clear)
+        layout.addLayout(project_actions)
+
         buttons = QHBoxLayout()
         buttons.addStretch()
         copy = QPushButton(_("Copy"), dialog)
@@ -1120,21 +1156,89 @@ class ActiveRegionWidget(QFrame):
 
         job: ollama.Generation | None = None
         closed = False
-        sending_video = False
         video_task: asyncio.Task | None = None
         submitted_video = False
         profiles_folder = ""
+        displayed_draft: tuple[wangp_movie.MovieClip, wangp_movie.MovieClip | None] | None = None
+        editor.setPlainText(
+            project.initial_prompt if project.initial_prompt is not None else prompt
+        )
+
+        def remember_draft():
+            text = editor.toPlainText()
+            if project.draft is None:
+                project.initial_prompt = text
+            else:
+                draft_clip, _, retry = project.draft
+                project.draft = (draft_clip, text, retry)
 
         def update_controls():
-            idle = job is None and not sending_video
+            nonlocal displayed_draft
+            draft_clip, draft_prompt, retry = project.draft or (None, None, None)
+            draft_key = (draft_clip, retry) if draft_clip else None
+            if draft_key != displayed_draft:
+                displayed_draft = draft_key
+                source_label.setText(_("Source video") if draft_clip else _("Source layer"))
+                source.setText(draft_clip.path.name if draft_clip else source_name)
+                source.setToolTip(str(draft_clip.path) if draft_clip else source_name)
+                editor.blockSignals(True)
+                initial = project.initial_prompt if project.initial_prompt is not None else prompt
+                editor.setPlainText(draft_prompt if draft_prompt is not None else initial)
+                editor.blockSignals(False)
+            idle = job is None and not project.busy
+            has_room = len(project.clips) < project.limit
             editor.setReadOnly(not idle)
             profiles.setEnabled(idle and profiles.currentData() is not None)
             refresh.setEnabled(idle)
             modify.setEnabled(idle and bool(editor.toPlainText().strip()))
             instruction.setEnabled(idle)
-            video.setEnabled(
-                idle and profiles.currentData() is not None and bool(editor.toPlainText().strip())
+            video.setText(
+                _("Retry Last Continue Video")
+                if retry
+                else _("Continue Video")
+                if draft_clip
+                else _("Generate Video in WanGP")
             )
+            video.setEnabled(
+                idle
+                and (has_room or retry is not None)
+                and profiles.currentData() is not None
+                and bool(editor.toPlainText().strip())
+            )
+            continue_video.setEnabled(idle and has_room and bool(project.clips))
+            new_video.setEnabled(idle and has_room and draft_clip is not None)
+            retry_video.setEnabled(idle and project.last_continuation() is not None)
+            can_merge = len(wangp_movie.latest_video_per_sequence(project.clips)) > 1
+            merge.setEnabled(idle and can_merge)
+            merge.setToolTip(
+                _("The latest continuation already includes the earlier video.")
+                if len(project.clips) > 1 and not can_merge
+                else ""
+            )
+            clear.setEnabled(idle and bool(project.clips))
+            was_hidden = preview.isHidden()
+            preview.refresh()
+            if (
+                was_hidden
+                and not preview.isHidden()
+                and dialog.isVisible()
+                and (screen := dialog.screen())
+            ):
+                available = screen.availableGeometry()
+                width = min(max(dialog.width(), 960), available.width())
+                dialog.resize(width, dialog.height())
+                dialog.move(min(dialog.x(), available.right() - width + 1), dialog.y())
+            message = project.status
+            if not has_room and not project.busy:
+                message = (message + "\n" if message else "") + _(
+                    "Video project limit reached (10 clips)."
+                )
+            video_status.setText(message)
+            video_status.setVisible(bool(message))
+
+        def show_video_status(message: str):
+            project.status = message
+            project.changed.emit()
 
         def refresh_profiles():
             nonlocal profiles_folder
@@ -1165,20 +1269,32 @@ class ActiveRegionWidget(QFrame):
                 settings.save()
             update_controls()
 
-        def on_finished(_result):
+        def detach():
             nonlocal closed
+            if closed:
+                return
             closed = True
+            project.dialog = None
+            project.changed.disconnect(update_controls)
             if job is not None:
                 job.cancel()
             if video_task is not None and not submitted_video:
                 video_task.cancel()
+            if not project.clips and not project.busy:
+                project.source = None
+                project.initial_prompt = None
+
+        def on_finished(_result):
+            preview.stop()
+            detach()
 
         dialog.finished.connect(on_finished)
+        dialog.destroyed.connect(detach)
 
         async def apply_instruction():
             nonlocal job
             change = instruction.text().strip()
-            if not change or job is not None or sending_video:
+            if not change or job is not None or project.busy:
                 return
             if not settings.ollama_model:
                 status.setText(
@@ -1208,12 +1324,13 @@ class ActiveRegionWidget(QFrame):
                 else:
                     editor.setPlainText(result)
                     status.setText(_("Video prompt updated"))
+                    instruction.clear()
             except asyncio.CancelledError:
                 if not closed:
                     status.setText(_("Video prompt modification cancelled"))
             except Exception as e:
                 if not closed:
-                    log.exception("Animation prompt modification failed")
+                    log.warning("Animation prompt modification failed (%s)", type(e).__name__)
                     status.setText(_("Prompt enhancement failed") + f": {e}")
             finally:
                 job = None
@@ -1221,27 +1338,73 @@ class ActiveRegionWidget(QFrame):
                     update_controls()
                     instruction.setFocus()
 
-        async def send_video():
-            nonlocal sending_video, submitted_video
-            task = asyncio.current_task()
+        async def prepare_continuation():
+            nonlocal displayed_draft, job
+            try:
+                if closed:
+                    return
+                if not settings.ollama_model:
+                    show_video_status(
+                        _("No language model selected. Configure one in Settings -> Prompt AI.")
+                    )
+                    return
+                last = project.clips[-1]
+                direction = instruction.text().strip()
+                show_video_status(_("Reading the last frame…"))
+                next_frame = await wangp_movie.final_frame(last.path, project.installation)
+                if closed:
+                    return
+                show_video_status(_("Writing the continuation prompt…"))
+                client = root.connection.client_if_connected
+                if settings.ollama_free_comfy_vram and client is not None:
+                    await ollama.free_comfy_vram(client)
+                if closed:
+                    return
+                vision_frame = next_frame
+                if (
+                    max(next_frame.extent.width, next_frame.extent.height)
+                    > describe_max_extent.width
+                ):
+                    vision_frame = Image.scale_to_fit(next_frame, describe_max_extent)
+                job = ollama.Generation()
+                response = await job.run(
+                    f"Direction for this continuation only:\n"
+                    f"{direction or 'Choose a new action from the visible state in the final frame.'}",
+                    system=ollama.animation_continue_system,
+                    temperature=0.2,
+                    keep_alive=0,
+                    images=[vision_frame.to_base64()],
+                    output_schema=ollama.animation_prompt_schema,
+                )
+                job = None
+                if closed:
+                    return
+                prompt = ollama.format_animation_prompt(response)
+                if not prompt:
+                    raise RuntimeError(
+                        _("The language model did not return a valid animation prompt")
+                    )
+                displayed_draft = None
+                project.draft = (last, prompt, None)
+                instruction.clear()
+                show_video_status(_("Continuation prompt ready. Click Continue Video to start."))
+            except asyncio.CancelledError:
+                project.status = ""
+            except Exception as e:
+                show_video_status(_("Could not prepare the continuation prompt") + f": {e}")
+            finally:
+                job = None
+                project.set_busy(False)
 
-            def show_status(message: str):
-                if not closed and task is video_task:
-                    video_status.setText(message)
-                    video_status.setVisible(bool(message))
+        async def send_video():
+            nonlocal submitted_video
 
             def mark_submitted():
                 nonlocal submitted_video
                 submitted_video = True
 
-            def mark_queued():
-                nonlocal sending_video
-                sending_video = False
-                if not closed:
-                    update_controls()
-
             try:
-                if closed or job is not None:
+                if closed:
                     return
                 selected = profiles.currentData()
                 prompt = editor.toPlainText().strip()
@@ -1255,54 +1418,132 @@ class ActiveRegionWidget(QFrame):
                 profile = next((item for item in available if item.relative_path == selected), None)
                 if profile is None:
                     refresh_profiles()
-                    show_status(_("The selected WanGP profile is no longer available."))
+                    show_video_status(_("The selected WanGP profile is no longer available."))
                     return
                 save_profile()
-                wan_client = await connect_wangp(dialog, show_status, lambda: closed)
+                previous_client = project.client
+                wan_client = previous_client
+                if wan_client is None:
+                    wan_client = await connect_wangp(dialog, show_video_status, lambda: closed)
+                else:
+                    await wan_client.connect(timeout=4)
                 if wan_client is None or closed:
                     return
                 client = root.connection.client_if_connected
-                await wangp.generate_video(
+                installation = (
+                    project.installation if previous_client else settings.wangp_installation_path
+                )
+                draft_clip, _draft_prompt, retry = project.draft or (None, None, None)
+                video_source = draft_clip.media_id if draft_clip else None
+                result = await wangp.generate_video(
                     wan_client,
                     profile.settings,
                     prompt,
-                    bytes(frame.to_bytes()),
+                    bytes(frame.to_bytes()) if draft_clip is None else None,
                     client if isinstance(client, ComfyClient) else None,
-                    show_status,
+                    show_video_status,
                     on_submit=mark_submitted,
-                    on_queued=mark_queued,
+                    keep_workspace=previous_client is not None,
+                    video_source=video_source,
                 )
+                clip = wangp_movie.local_video(
+                    wan_client,
+                    result.get("result") or result,
+                    installation,
+                    prompt,
+                    continued_from=video_source,
+                )
+                project.save_video(clip, draft_clip, retry)
+                project.client = wan_client
+                project.installation = installation
             except asyncio.CancelledError:
-                pass
+                project.status = ""
             except Exception as e:
                 log.warning("WanGP video request failed (%s)", type(e).__name__)
-                show_status(_("WanGP video request failed") + f": {e}")
+                show_video_status(_("WanGP video request failed") + f": {e}")
             finally:
-                if task is video_task:
-                    sending_video = False
-                    if not closed:
-                        update_controls()
+                project.set_busy(False)
+
+        async def merge_video():
+            try:
+                client = ensure(project.client)
+                show_video_status(_("Merging clips in WanGP…"))
+                project.merged = await wangp_movie.merge_clips(
+                    client,
+                    wangp_movie.latest_video_per_sequence(project.clips),
+                    project.installation,
+                )
+                show_video_status(_("Merged video ready in WanGP"))
+            except Exception as e:
+                show_video_status(_("Could not merge the video project") + f": {e}")
+            finally:
+                project.set_busy(False)
 
         def start_modification():
-            if instruction.text().strip() and job is None and not sending_video:
+            if instruction.text().strip() and job is None and not project.busy:
                 eventloop.run(apply_instruction())
 
-        def start_video():
-            nonlocal video_task, sending_video, submitted_video
-            if not sending_video and job is None:
-                sending_video = True
+        def start_video(continuing: bool):
+            nonlocal video_task, submitted_video
+            retrying = not continuing and project.draft is not None and project.draft[2] is not None
+            if (
+                not project.busy
+                and job is None
+                and (len(project.clips) < project.limit or retrying)
+            ):
                 submitted_video = False
-                update_controls()
-                video_task = eventloop.run(send_video())
+                project.set_busy(True)
+                video_task = eventloop.run(prepare_continuation() if continuing else send_video())
+                video_task.add_done_callback(reset_cancelled_video)
 
+        def reset_cancelled_video(task: asyncio.Task):
+            if task.cancelled():
+                project.status = ""
+                project.set_busy(False)
+
+        def start_merge():
+            if (
+                not project.busy
+                and job is None
+                and len(wangp_movie.latest_video_per_sequence(project.clips)) > 1
+            ):
+                project.set_busy(True)
+                eventloop.run(merge_video())
+
+        def clear_project():
+            instruction.clear()
+            project.clear()
+            editor.setPlainText(prompt)
+
+        def start_new_video():
+            project.draft = None
+            instruction.clear()
+            show_video_status(_("Edit the prompt and click Generate Video in WanGP."))
+
+        def edit_last_continuation():
+            if pair := project.last_continuation():
+                previous, last = pair
+                if project.draft is None or project.draft[2] != last:
+                    project.draft = (previous, last.prompt, last)
+                show_video_status(
+                    _("Edit the last continuation prompt and click Retry Last Continue Video.")
+                )
+
+        project.changed.connect(update_controls)
         profiles.currentIndexChanged.connect(save_profile)
         refresh.clicked.connect(refresh_profiles)
         editor.textChanged.connect(update_controls)
+        editor.textChanged.connect(remember_draft)
         refresh_profiles()
-        video.clicked.connect(start_video)
+        video.clicked.connect(lambda: start_video(False))
+        continue_video.clicked.connect(lambda: start_video(True))
+        new_video.clicked.connect(start_new_video)
+        retry_video.clicked.connect(edit_last_continuation)
+        merge.clicked.connect(start_merge)
+        clear.clicked.connect(clear_project)
         modify.clicked.connect(start_modification)
         instruction.returnPressed.connect(start_modification)
-        dialog.resize(560, 330)
+        dialog.resize(960 if project.clips else 620, 420)
         dialog.show()
 
     def _open_lora_picker(self):

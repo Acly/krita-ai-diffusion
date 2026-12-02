@@ -78,6 +78,18 @@ animation_edit_system = (
     "actions follow logically from the earlier ones. Return only the two JSON fields."
 )
 
+animation_continue_system = (
+    animation_prompt_system
+    + " Write the next shot in a continuous video. The attached image is the final frame "
+    "of the source video and shows the state at the continuation point. Start at the visible "
+    "pose, composition, lighting, and camera position. Treat visible changes as already completed "
+    "and build on their results. Do not replay an action that has already happened, restore an "
+    "object that is no longer visible, or recap earlier scenes. Carry ongoing motion and sound "
+    "naturally across the cut. "
+    "Follow the requested direction when given. Otherwise choose one plausible next action "
+    "that advances the scene. Write standalone instructions covering only the new clip."
+)
+
 _animation_fields = ("integrated_multimodal_description", "overall_soundscape")
 _animation_first_frame = (
     "For the target video, at 0.00 seconds into the target video, "
