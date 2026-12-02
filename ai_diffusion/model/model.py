@@ -256,6 +256,22 @@ class DocumentModel(QObject, ObservableProperties):
             self.clear_error()
 
     def generate(self):
+        client = self._connection.client_if_connected
+        if isinstance(client, ComfyClient) and (token := client.video_pause_token) is not None:
+            if (
+                self.error.kind is ErrorKind.warning
+                and (self.error.data or {}).get("wangp") is token
+            ):
+                client.resume_during_video()
+            else:
+                self.error = Error(
+                    ErrorKind.warning,
+                    _(
+                        "WanGP is generating video. Running image generation at the same time may slow it down. Click Generate again to proceed."
+                    ),
+                    {"wangp": token},
+                )
+                return
         self._browsing = False  # user wants to see the new generation
         self._generate(self.queue_mode, allow_resolution_retry=True)
 

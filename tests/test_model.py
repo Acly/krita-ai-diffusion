@@ -8,6 +8,7 @@ from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import cast
+from unittest.mock import Mock
 
 import pytest
 from krita import Document as MockKritaDocument
@@ -146,6 +147,32 @@ def workflows_dir(tmp_path: Path) -> Path:
 # ---------------------------------------------------------------------------
 # Tests
 # ---------------------------------------------------------------------------
+
+
+def test_generate_can_resume_comfy_during_wangp():
+    client = ComfyClient(ComfyClient.default_url)
+    model = Mock(spec=DocumentModel)
+    model._connection = Mock(client_if_connected=client)
+    model.error = no_error
+
+    client.pause_for_video(True)
+    DocumentModel.generate(model)
+    assert model.error.kind is ErrorKind.warning
+    assert not client._resumed.is_set()
+    model._generate.assert_not_called()
+
+    client.set_paused(True)
+    DocumentModel.generate(model)
+    model._generate.assert_called_once_with(model.queue_mode, allow_resolution_retry=True)
+    assert not client._resumed.is_set()
+    client.set_paused(False)
+    assert client._resumed.is_set()
+
+    client.pause_for_video(False)
+    client.pause_for_video(True)
+    DocumentModel.generate(model)
+    assert not client._resumed.is_set()
+    assert model._generate.call_count == 1
 
 
 @qtapp

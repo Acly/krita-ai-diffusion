@@ -1328,6 +1328,8 @@
     "Continue from clip {index}? If generation succeeds, the following clips will be removed from the project. Their WanGP files will be kept.": null,
     "Continue From Earlier Clip": null,
     "Merge the project clips into a new video in WanGP?": null,
-    "Continue from the selected clip in the project": null
+    "Continue from the selected clip in the project": null,
+    "Retry Generation": null,
+    "WanGP is generating video. Running image generation at the same time may slow it down. Click Generate again to proceed.": null
   }
 }

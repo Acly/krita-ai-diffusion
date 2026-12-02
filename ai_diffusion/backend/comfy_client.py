@@ -192,6 +192,8 @@ class ComfyClient(Client):
         self._resumed.set()
         self._user_paused = False
         self._video_paused = False
+        self._video_pause_token: object | None = None
+        self._releasing_gpu_for_video = False
         self._posting_job: JobInfo | None = None
         self._held_job: JobInfo | None = None  # taken off the queue, waiting for resume
         self._last_preview = 0.0
@@ -582,10 +584,20 @@ class ComfyClient(Client):
 
     def pause_for_video(self, paused: bool):
         self._video_paused = paused
+        self._video_pause_token = object() if paused else None
+        self._update_pause()
+
+    @property
+    def video_pause_token(self):
+        return self._video_pause_token
+
+    def resume_during_video(self):
+        self._video_paused = False
+        self._video_pause_token = None
         self._update_pause()
 
     def _update_pause(self):
-        if self._user_paused or self._video_paused:
+        if self._user_paused or self._video_paused or self._releasing_gpu_for_video:
             self._resumed.clear()
         else:
             self._resumed.set()
@@ -619,16 +631,22 @@ class ComfyClient(Client):
                 attempts += 1
                 await asyncio.sleep(0.5)
 
+        self._releasing_gpu_for_video = True
+        self._update_pause()
         try:
-            await asyncio.wait_for(drain(), timeout=30)
-        except asyncio.TimeoutError as e:
-            raise RuntimeError(
-                _("ComfyUI still has running or queued jobs. Retry after they finish.")
-            ) from e
-        try:
-            await asyncio.wait_for(release(), timeout=20)
-        except asyncio.TimeoutError as e:
-            raise RuntimeError(_("Timed out waiting for ComfyUI to release GPU memory.")) from e
+            try:
+                await asyncio.wait_for(drain(), timeout=30)
+            except asyncio.TimeoutError as e:
+                raise RuntimeError(
+                    _("ComfyUI still has running or queued jobs. Retry after they finish.")
+                ) from e
+            try:
+                await asyncio.wait_for(release(), timeout=20)
+            except asyncio.TimeoutError as e:
+                raise RuntimeError(_("Timed out waiting for ComfyUI to release GPU memory.")) from e
+        finally:
+            self._releasing_gpu_for_video = False
+            self._update_pause()
 
     async def take_back_waiting_job(self):
         # The next job is posted as soon as the previous one starts, so without this a pause

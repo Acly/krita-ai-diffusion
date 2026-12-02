@@ -1274,6 +1274,10 @@ class ErrorBox(QFrame):
         self._copy_button.setAutoRaise(True)
         self._copy_button.clicked.connect(self._copy_error)
 
+        self._retry_button = QToolButton(self)
+        self._retry_button.setText(_("Retry"))
+        self._retry_button.clicked.connect(self._retry)
+
         self._recharge_button = QToolButton(self)
         self._recharge_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self._recharge_button.setText(_("Charge"))
@@ -1284,6 +1288,7 @@ class ErrorBox(QFrame):
         layout.setContentsMargins(2, 2, 2, 2)
         layout.addWidget(self._label)
         layout.addWidget(self._copy_button)
+        layout.addWidget(self._retry_button)
         layout.addWidget(self._recharge_button)
         if dismissible:
             close = QToolButton(self)
@@ -1297,6 +1302,7 @@ class ErrorBox(QFrame):
 
     def reset(self, color: str = theme.red):
         self._copy_button.setVisible(False)
+        self._retry_button.setVisible(False)
         self._recharge_button.setVisible(False)
         self._label.setStyleSheet(f"color: {color};")
         if color == theme.red:
@@ -1320,6 +1326,13 @@ class ErrorBox(QFrame):
             self._show_warning(error.kind, error.message)
         elif error:
             self._show_error(error.message)
+        self._retry_button.setVisible(callable((error.data or {}).get("retry")))
+
+    def _retry(self):
+        retry = (self._error.data or {}).get("retry")
+        if callable(retry):
+            self._retry_button.hide()
+            retry()
 
     def _show_error(self, text: str):
         server_error_prefix = _("Server error")

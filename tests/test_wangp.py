@@ -358,6 +358,7 @@ async def test_comfy_drains_queue_and_observes_gpu_release():
     client.take_back_waiting_job = AsyncMock()
     await ComfyClient.release_gpu_for_video(client)
     assert [call[0] for call in client.mock_calls] == [
+        "_update_pause",
         "take_back_waiting_job",
         "_get",
         "take_back_waiting_job",
@@ -365,6 +366,7 @@ async def test_comfy_drains_queue_and_observes_gpu_release():
         "free_memory",
         "_get",
         "_get",
+        "_update_pause",
     ]
 
 

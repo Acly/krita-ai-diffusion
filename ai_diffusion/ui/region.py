@@ -46,6 +46,7 @@ from ..backend.resources import Arch
 from ..document import LayerType
 from ..image import Bounds, Extent, Image
 from ..localization import translate as _
+from ..model.model import Error, ErrorKind
 from ..model.properties import Binding
 from ..model.region import Region, RegionLink, RootRegion, translate_prompt
 from ..model.root import root
@@ -883,6 +884,31 @@ class ActiveRegionWidget(QFrame):
 
         # Like Generate: a new attempt replaces the last error instead of leaving it
         # standing (and pushing the history down) after the problem is gone.
+        cursor = self.positive.textCursor()
+        cursor_range = (cursor.anchor(), cursor.position())
+
+        def same_prompt():
+            return (
+                root.active_model is model and self.region is region and region.positive == original
+            )
+
+        def retry_enhance():
+            if not same_prompt():
+                model.clear_error()
+                return
+            if use_selection or box_caption:
+                cursor = self.positive.textCursor()
+                if (cursor.anchor(), cursor.position()) != cursor_range:
+                    model.clear_error()
+                    return
+            self._enhance(
+                task, instruction, use_selection, canvas_selection, to_negative, animation_prompt
+            )
+
+        def report_retry(message: str):
+            if same_prompt():
+                model.report_error(Error(ErrorKind.server_error, message, {"retry": retry_enhance}))
+
         model.clear_error()
         self._enhance_running = True
         self._begin_enhance_progress(task)
@@ -964,7 +990,7 @@ class ActiveRegionWidget(QFrame):
                 output_schema=ollama.prompt_edit_schema if edit_prompt else None,
             )
             if not response:
-                self._report_error(_("The language model returned an empty response"))
+                report_retry(_("The language model returned an empty response"))
                 return
 
             negative_terms = ""
@@ -994,13 +1020,11 @@ class ActiveRegionWidget(QFrame):
                 try:
                     result, excluded = ollama.apply_prompt_edits(source, response)
                 except (TypeError, ValueError):
-                    self._report_error(
-                        _("The language model did not return applicable prompt edits")
-                    )
+                    report_retry(_("The language model did not return applicable prompt edits"))
                     return
                 negative_terms = excluded if to_negative else ""
                 if result == source and not negative_terms.strip():
-                    self._report_error(_("The language model did not suggest any prompt changes"))
+                    report_retry(_("The language model did not suggest any prompt changes"))
                     return
             elif task is EnhanceTask.variations:
                 lines = [line.strip(" -*\t") for line in response.splitlines()]
@@ -1023,7 +1047,7 @@ class ActiveRegionWidget(QFrame):
             if box_caption:
                 result = " ".join(line.strip() for line in result.splitlines() if line.strip())
                 if not result:
-                    self._report_error(_("The language model returned an empty response"))
+                    report_retry(_("The language model returned an empty response"))
                     return
 
             if (
@@ -1186,7 +1210,7 @@ class ActiveRegionWidget(QFrame):
                 editor.blockSignals(False)
             idle = job is None and not project.busy
             has_room = len(project.clips) < project.limit
-            can_edit_prompt = not project.clips or draft_clip is not None
+            can_edit_prompt = len(project.clips) <= 1 or draft_clip is not None
             editor.setReadOnly(not idle or not can_edit_prompt)
             profiles.setEnabled(idle and profiles.currentData() is not None)
             refresh.setEnabled(idle)
@@ -1197,11 +1221,14 @@ class ActiveRegionWidget(QFrame):
                 if retry
                 else _("Continue Video")
                 if draft_clip
+                else _("Retry Generation")
+                if project.clips
                 else _("Generate Video in WanGP")
             )
             video.setEnabled(
                 idle
-                and (not project.clips or retry is not None or project.can_continue(draft_clip))
+                and can_edit_prompt
+                and (draft_clip is None or retry is not None or project.can_continue(draft_clip))
                 and profiles.currentData() is not None
                 and bool(editor.toPlainText().strip())
             )
@@ -1433,6 +1460,8 @@ class ActiveRegionWidget(QFrame):
                     project.installation if previous_client else settings.wangp_installation_path
                 )
                 draft_clip, _draft_prompt, retry = project.draft or (None, None, None)
+                if draft_clip is None and len(project.clips) == 1:
+                    retry = project.clips[0]
                 video_source = draft_clip.media_id if draft_clip else None
                 result = await wangp.generate_video(
                     wan_client,

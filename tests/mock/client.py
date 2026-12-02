@@ -27,6 +27,7 @@ from ai_diffusion.settings import PerformanceSettings
 
 
 class MockClient(Client):
+    video_pause_token = None
     """Scriptable Client stub.
 
     Usage::
