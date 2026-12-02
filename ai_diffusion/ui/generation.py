@@ -17,6 +17,7 @@ from PyQt6.QtWidgets import (
     QHBoxLayout,
     QMenu,
     QProgressBar,
+    QScrollArea,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -156,8 +157,6 @@ class GenerationWidget(QWidget):
         prompt_layout.addWidget(self.region_prompt)
         mode_layout.addWidget(self.prompt_frame)
         layout.addWidget(self.mode_area)
-        self.control_list = ControlListWidget(self._model, self)
-        layout.addWidget(self.control_list)
 
         self.mode_button = QToolButton(self.mode_area)
         self.mode_button.setAutoRaise(True)
@@ -180,10 +179,24 @@ class GenerationWidget(QWidget):
         header.addStretch()
         header.addWidget(self.add_region_button)
 
-        self.advanced_settings = AdvancedSettingsWidget(self)
-        layout.addWidget(self.advanced_settings)
+        settings_area = QScrollArea(self)
+        settings_area.setWidgetResizable(True)
+        settings_area.setFrameShape(QFrame.Shape.NoFrame)
+        settings_area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        settings_area.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        settings_content = QWidget(settings_area)
+        settings_layout = QVBoxLayout(settings_content)
+        settings_layout.setContentsMargins(0, 0, 0, 0)
 
-        layout.addStretch()
+        self.control_list = ControlListWidget(self._model, settings_content)
+        settings_layout.addWidget(self.control_list)
+
+        self.advanced_settings = AdvancedSettingsWidget(settings_content)
+        settings_layout.addWidget(self.advanced_settings)
+        settings_layout.addStretch()
+
+        settings_area.setWidget(settings_content)
+        layout.addWidget(settings_area, 1)
 
         self.update_generate_options()
 

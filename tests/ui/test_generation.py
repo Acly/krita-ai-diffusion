@@ -5,7 +5,7 @@ import pytest
 from krita import Krita, Selection
 from PyQt6.QtCore import QByteArray, QPoint, Qt
 from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QAbstractSlider
+from PyQt6.QtWidgets import QAbstractSlider, QScrollArea
 
 from ai_diffusion.backend.resources import Arch, ControlMode
 from ai_diffusion.backend.workflow import InpaintMode
@@ -80,7 +80,16 @@ async def test_generate_button_label(workflows_dir: Path):
         assert widget.mode_button.text() == "Generate"
         assert widget.region_prompt.parentWidget() is widget.prompt_frame
         assert widget.prompt_frame.parentWidget() is widget.mode_area
-        assert widget.control_list.parentWidget() is widget
+        settings_content = widget.control_list.parentWidget()
+        assert settings_content is not None
+        assert widget.advanced_settings.parentWidget() is settings_content
+        settings_viewport = settings_content.parentWidget()
+        assert settings_viewport is not None
+        settings_area = settings_viewport.parentWidget()
+        assert isinstance(settings_area, QScrollArea)
+        assert settings_area.widget() is settings_content
+        assert settings_area.horizontalScrollBarPolicy() is Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        assert settings_area.verticalScrollBarPolicy() is Qt.ScrollBarPolicy.ScrollBarAsNeeded
         mode_button_size = widget.mode_button.size()
         mode_actions = widget.inpaint_menu.actions()
         assert [action.text() for action in mode_actions] == [
