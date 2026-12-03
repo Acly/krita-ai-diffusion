@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from enum import Flag
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, NamedTuple
 
@@ -14,6 +15,7 @@ from ..backend.resources import Arch, ControlMode, ResourceKind, resource_id
 from ..image import BlendMode, Bounds, Extent, Image
 from ..layer import Layer, LayerType
 from ..localization import translate as _
+from ..text import extract_layers
 from ..util import PluginError
 from ..util import client_logger as log
 from . import jobs
@@ -21,6 +23,13 @@ from .properties import ObservableProperties, Property
 
 if TYPE_CHECKING:
     from .model import DocumentModel
+    from .region import Region, RootRegion
+
+
+class PromptKind(Flag):
+    none = 0
+    generate = 1
+    edit = 2
 
 
 class ControlLayer(QObject, ObservableProperties):
@@ -28,6 +37,7 @@ class ControlLayer(QObject, ObservableProperties):
     strength_multiplier = 50
     clip_vision_extent = Extent(224, 224)
 
+    prompt_kind = Property(PromptKind.none)
     mode = Property(ControlMode.reference, persist=True, setter="set_mode")
     layer_id = Property(QUuid(), persist=True)
     preset_value = Property(2, persist=True, setter="set_preset_value")
@@ -42,6 +52,8 @@ class ControlLayer(QObject, ObservableProperties):
     has_active_job = Property(False)
     error_text = Property("")
 
+    prompt_kind_changed = pyqtSignal(PromptKind)
+    region_changed = pyqtSignal()
     mode_changed = pyqtSignal(ControlMode)
     layer_id_changed = pyqtSignal(QUuid)
     preset_value_changed = pyqtSignal(int)
@@ -57,21 +69,28 @@ class ControlLayer(QObject, ObservableProperties):
     error_text_changed = pyqtSignal(str)
     modified = pyqtSignal(QObject, str)
 
-    def __init__(self, model: DocumentModel, mode: ControlMode, layer_id: QUuid, index: int):
-        from .root import root
-
+    def __init__(
+        self,
+        model: DocumentModel,
+        mode: ControlMode,
+        layer_id: QUuid,
+        index: int,
+        region: Region | RootRegion,
+    ):
         super().__init__()
         self._model = model
+        self._region = region
         self._index = index
         self._generate_job: jobs.Job | None = None
+        self._error_text_short = ""
         self.layer_id = layer_id
         self.mode = mode
         self._update_is_supported()
 
         self.mode_changed.connect(self._update_is_supported)
-        model.style_changed.connect(self._update_is_supported)
+        model.active_style_changed.connect(self._update_is_supported)
         model.edit_mode_changed.connect(self._update_is_supported)
-        root.connection.state_changed.connect(self._update_is_supported)
+        model._connection.state_changed.connect(self._update_is_supported)
         self.layer_id_changed.connect(self._update_is_pose_vector)
         model.jobs.job_finished.connect(self._update_active_job)
 
@@ -81,10 +100,27 @@ class ControlLayer(QObject, ObservableProperties):
         assert layer is not None, "Control layer has been deleted"
         return layer
 
+    @property
+    def region(self):
+        from .region import RootRegion
+
+        if not self.mode.is_ip_adapter or isinstance(self._region, RootRegion):
+            return None
+        return self._region
+
+    @region.setter
+    def region(self, region: Region | RootRegion | None):
+        region = region if region is not None else self._model.regions
+        if region is not self._region:
+            self._region = region
+            self.region_changed.emit()
+            self.modified.emit(self, "region")
+
     def set_mode(self, mode: ControlMode):
         if mode != self.mode:
             self._mode = mode
             self.mode_changed.emit(mode)
+            self.region_changed.emit()
             self._update_is_pose_vector()
             if not self.use_custom_strength:
                 self._set_values_from_preset()
@@ -117,6 +153,10 @@ class ControlLayer(QObject, ObservableProperties):
     def index(self, index: int):
         self._index = index
         self._update_is_supported()
+
+    @property
+    def error_text_short(self):
+        return self._error_text_short
 
     def to_api(self, bounds: Bounds | None = None, time: int | None = None):
         layer = self.layer
@@ -173,7 +213,7 @@ class ControlLayer(QObject, ObservableProperties):
 
         image = Image.create(bounds.extent, fill=Qt.GlobalColor.white)
         has_region_layer = False
-        root = self._model.active_regions
+        root = self._model.regions
 
         layers = [
             layer
@@ -201,10 +241,8 @@ class ControlLayer(QObject, ObservableProperties):
         self.has_active_job = True
 
     def _update_is_supported(self):
-        from .root import root
-
         is_supported = True
-        if client := root.connection.client_if_connected:
+        if client := self._model._connection.client_if_connected:
             models = client.models.for_arch(self._model.arch)
 
             if self.mode.is_ip_adapter and models.arch in [Arch.illu, Arch.illu_v]:
@@ -215,6 +253,7 @@ class ControlLayer(QObject, ObservableProperties):
                         ResourceKind.clip_vision, Arch.illu, "ip_adapter"
                     )
                     self.error_text = _("The server is missing the ClipVision model") + f" {search}"
+                    self._error_text_short = _("Missing control model")
                     is_supported = False
 
             if self.mode.is_ip_adapter and models.arch.supports_edit:
@@ -225,15 +264,19 @@ class ControlLayer(QObject, ObservableProperties):
                     self.error_text = (
                         _("The server is missing the IP-Adapter model") + f" {self.mode.text}"
                     )
+                    self._error_text_short = _("Missing control model")
                 else:
                     self.error_text = _("Not supported for") + f" {models.arch.value}"
+                    self._error_text_short = _("Not supported")
                 if not client.features.ip_adapter:
                     self.error_text = _("IP-Adapter is not supported by this GPU")
+                    self._error_text_short = _("Not supported")
                 is_supported = False
             elif self.mode.is_control_net and models.arch.supports_edit:
                 is_supported = self.mode.can_substitute_instruction(models.arch)
                 if not is_supported:
                     self.error_text = _("Not supported for") + f" {models.arch.value}"
+                    self._error_text_short = _("Not supported")
             elif self.mode.is_control_net:
                 model = models.find_control(self.mode)
                 self.has_range = model == models.control.find(self.mode, True)
@@ -248,12 +291,15 @@ class ControlLayer(QObject, ObservableProperties):
                         self.error_text = (
                             _("The ControlNet model is not installed") + f" {search_path}"
                         )
+                        self._error_text_short = _("Missing control model")
                     else:
                         self.error_text = _("Not supported for") + f" {models.arch.value}"
+                        self._error_text_short = _("Not supported")
                     is_supported = False
 
             if self._index >= client.features.max_control_layers:
                 self.error_text = _("Too many control layers")
+                self._error_text_short = ""
                 is_supported = False
 
         self.is_supported = is_supported
@@ -276,6 +322,7 @@ class ControlLayerList(QObject):
 
     added = pyqtSignal(ControlLayer)
     removed = pyqtSignal(ControlLayer)
+    changed = pyqtSignal()
 
     def __init__(self, model: DocumentModel):
         super().__init__()
@@ -283,9 +330,34 @@ class ControlLayerList(QObject):
         self._layers: list[ControlLayer] = []
         self._last_mode = ControlMode.scribble
         self._model.layers.removed.connect(self._remove_layer)
+        model.regions.active_changed.connect(self.changed)
+        model.regions.removed.connect(self._remove_region)
+        model.regions.prompts_changed.connect(self.sync_prompt_layers)
+        model.edit_mode_changed.connect(self.changed)
+        model.active_style_changed.connect(self.changed)
+        model.workspace_changed.connect(self.changed)
 
-    def add(self):
-        layer = self._model.layers.active
+    @property
+    def all(self):
+        return self._layers
+
+    @property
+    def active_region(self):
+        return self._model.regions.active_or_root
+
+    def for_region(self, region: Region | None):
+        return [c for c in self._layers if self._is_mode_active(c) and c.region is region]
+
+    def _is_mode_active(self, control: ControlLayer):
+        kind = PromptKind.edit if self._model.is_edit_prompt else PromptKind.generate
+        if control.prompt_kind and not control.prompt_kind & kind:
+            return False
+        return not self._model.is_editing or control.mode.is_ip_adapter
+
+    def add(self, region: Region | RootRegion | None = None):
+        layer = self._model.layers.get_active()
+        if layer is None:
+            return
         if layer.type.is_filter and layer.parent_layer and not layer.parent_layer.is_root:
             layer = layer.parent_layer
         if not layer.type.is_image:
@@ -293,15 +365,64 @@ class ControlLayerList(QObject):
         if layer is None:  # shouldn't be possible, Krita doesn't allow removing all non-mask layers
             log.warning("Trying to add control layer, but document has no suitable layer")
             return
-        mode = ControlMode.reference if self._model.arch.is_edit else self._last_mode
-        control = ControlLayer(self._model, mode, layer.id, len(self._layers))
+        mode = ControlMode.reference if self._model.is_editing else self._last_mode
+        control = ControlLayer(
+            self._model,
+            mode,
+            layer.id,
+            len(self._layers),
+            region if region is not None else self.active_region,
+        )
+        self._append(control)
+
+    def _append(self, control: ControlLayer):
         control.mode_changed.connect(self._update_last_mode)
+        control.region_changed.connect(self.changed)
+        control.prompt_kind_changed.connect(self.changed)
         self._layers.append(control)
         self.added.emit(control)
 
-    def emplace(self):
-        self.add()
-        return self[-1]
+    def _find_reference(self, layer: Layer, region: Region):
+        refs = (c for c in self._layers if c.mode is ControlMode.reference)
+        matches = (c for c in refs if c.layer_id == layer.id and c._region is region)
+        return next(matches, None)
+
+    def sync_prompt_layers(self):
+        referenced: dict[ControlLayer, PromptKind] = {}
+        active_kind = PromptKind.edit if self._model.is_edit_prompt else PromptKind.generate
+        for region in [self._model.regions, *self._model.regions]:
+            prompts = [
+                (PromptKind.generate, region.positive_gen),
+                (PromptKind.edit, region.positive_edit),
+            ]
+            for kind, prompt in prompts:
+                for name, strength in extract_layers(prompt).items():
+                    layer = next((l for l in self._model.layers.images if l.name == name), None)
+                    if layer is None:
+                        continue
+                    control = self._find_reference(layer, region)
+                    if control is None:
+                        control = ControlLayer(
+                            self._model, ControlMode.reference, layer.id, len(self._layers), region
+                        )
+                        control.prompt_kind = kind
+                        control.use_custom_strength = True
+                        control.strength = round(strength * ControlLayer.strength_multiplier)
+                        self._append(control)
+                    if control.prompt_kind:
+                        if control not in referenced or kind is active_kind:
+                            control.strength = round(strength * ControlLayer.strength_multiplier)
+                        referenced[control] = referenced.get(control, PromptKind.none) | kind
+        for control in list(self._layers):
+            if control.prompt_kind:
+                if control in referenced:
+                    control.prompt_kind = referenced[control]
+                else:
+                    self.remove(control)
+
+    def emplace(self, region: Region | RootRegion | None = None):
+        self.add(region)
+        return self._layers[-1]
 
     def remove(self, control: ControlLayer):
         self._layers.remove(control)
@@ -310,26 +431,55 @@ class ControlLayerList(QObject):
         for i, c in enumerate(self._layers):
             c.index = i
 
-    def to_api(self, bounds: Bounds | None = None, time: int | None = None):
-        for layer in (c for c in self._layers if not c.is_supported):
+    def to_api(
+        self,
+        bounds: Bounds | None = None,
+        time: int | None = None,
+        region: Region | None = None,
+        start_index=1,
+    ):
+        controls = self.for_region(region)
+        for layer in (c for c in controls if not c.is_supported):
             log.warning(f"Trying to use control layer {layer.mode.name}: {layer.error_text}")
-        return [c.to_api(bounds, time) for c in self._layers if c.is_supported]
+        result: list[ControlInput] = []
+        mapping = {c.layer.name: 0 for c in controls if c.mode.is_ip_adapter}
+        reference_index = start_index
+        for control in controls:
+            if control.is_supported and control.strength > 0:
+                result.append(control.to_api(bounds, time))
+                if control.mode.is_ip_adapter:
+                    name = control.layer.name
+                    if mapping[name] == 0:
+                        mapping[name] = reference_index
+                    reference_index += 1
+        return result, mapping
 
     def _update_last_mode(self, mode: ControlMode):
         self._last_mode = mode
 
     def _remove_layer(self, layer: Layer):
-        if control := next((c for c in self._layers if c.layer_id == layer.id), None):
-            self.remove(control)
+        for control in list(self._layers):
+            if control.layer_id == layer.id:
+                self.remove(control)
+
+    def _remove_region(self, region: Region):
+        for control in list(self._layers):
+            if control._region is region:
+                self.remove(control)
 
     def __len__(self):
-        return len(self._layers)
+        return sum(1 for _ in self)
 
     def __getitem__(self, i):
-        return self._layers[i]
+        return list(self)[i]
 
     def __iter__(self):
-        return iter(self._layers)
+        active = self.active_region
+        return (
+            c
+            for c in self._layers
+            if self._is_mode_active(c) and (c.region is None or c.region is active)
+        )
 
 
 class ControlParams(NamedTuple):

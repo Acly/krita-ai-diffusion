@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Literal, NamedTuple, cast
+from typing import ClassVar, Literal, NamedTuple, cast
 from uuid import uuid4
 from weakref import WeakValueDictionary
 
@@ -55,10 +55,16 @@ class Document(QObject):
     ) -> tuple[Mask, Bounds] | tuple[None, None]:
         raise NotImplementedError
 
+    def get_image_bytes(
+        self, bounds: Bounds | None = None, exclude_layers: list[Layer] | None = None
+    ) -> tuple[QByteArray, Bounds]:
+        raise NotImplementedError
+
     def get_image(
         self, bounds: Bounds | None = None, exclude_layers: list[Layer] | None = None
     ) -> Image:
-        raise NotImplementedError
+        data, bounds = self.get_image_bytes(bounds, exclude_layers)
+        return Image.from_packed_bytes(data, bounds.extent)
 
     def resize(self, extent: Extent):
         raise NotImplementedError
@@ -115,7 +121,7 @@ class KritaDocument(Document):
     Keeps track of selection and current time changes by polling at a fixed interval.
     """
 
-    _instances: WeakValueDictionary[str, KritaDocument] = WeakValueDictionary()
+    _instances: ClassVar[WeakValueDictionary[str, KritaDocument]] = WeakValueDictionary()
 
     def __init__(self, krita_document: krita.Document, id: str | None):
         super().__init__()
@@ -152,7 +158,7 @@ class KritaDocument(Document):
             if doc.activeNode() is None:
                 return None
             all_docs = acquire_elements(Krita.instance().documents())
-            if doc not in all_docs or not doc.activeNode():
+            if doc not in all_docs:
                 return None  # document not fully initialized yet
             id = cls._id_from_annotation(doc)
             for other in all_docs:
@@ -230,23 +236,34 @@ class KritaDocument(Document):
         data = selection.pixelData(*bounds)
         return Mask(bounds, data), original_bounds
 
+    def get_image_bytes(
+        self, bounds: Bounds | None = None, exclude_layers: list[Layer] | None = None
+    ):
+        excluded = self._exclude_layers(exclude_layers)
+        bounds = bounds or Bounds(0, 0, self._doc.width(), self._doc.height())
+        data = self._doc.pixelData(*bounds)
+        self._restore_layers(excluded)
+        return data, bounds
+
     def get_image(self, bounds: Bounds | None = None, exclude_layers: list[Layer] | None = None):
+        data, bounds = self.get_image_bytes(bounds, exclude_layers)
+        return Image.from_packed_bytes(data, bounds.extent)
+
+    def _exclude_layers(self, exclude_layers):
         excluded: list[Layer] = []
         if exclude_layers:
-            for layer in filter(lambda l: l.is_visible, exclude_layers):
+            for layer in filter(lambda layer: layer.is_visible, exclude_layers):
                 layer.hide()
                 excluded.append(layer)
-        if len(excluded) > 0:
+        if excluded:
             self._doc.refreshProjection()
+        return excluded
 
-        bounds = bounds or Bounds(0, 0, self._doc.width(), self._doc.height())
-        img = Image.from_packed_bytes(self._doc.pixelData(*bounds), bounds.extent)
-
+    def _restore_layers(self, excluded: list[Layer]):
         for layer in excluded:
             layer.show()
-        if len(excluded) > 0:
+        if excluded:
             self._doc.refreshProjection()
-        return img
 
     def resize(self, extent: Extent):
         res = self._doc.resolution()
@@ -293,10 +310,9 @@ class KritaDocument(Document):
 
     @property
     def is_valid(self):
-        # can be a document that has been closed, or one that hasn't finished initializing
-        return self._doc.activeNode() is not None and self._doc in acquire_elements(
-            Krita.instance().documents()
-        )
+        # Check if  document that has been closed. Don't check activeNode() here,
+        # it pumps Qt events and may interrupt actions when called frequently.
+        return self._doc in acquire_elements(Krita.instance().documents())
 
     @property
     def is_active(self):
@@ -352,10 +368,7 @@ class PoseLayers:
         doc = KritaDocument.active_instance()
         if not doc or not doc.is_valid:
             return
-        try:
-            layer = doc.layers.active
-        except Exception:
-            return
+        layer = doc.layers.get_active()
         if not layer or layer.type is not LayerType.vector:
             return
 

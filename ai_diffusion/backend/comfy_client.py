@@ -10,6 +10,7 @@ from enum import Enum
 from itertools import product
 from time import time
 from typing import Any
+from urllib.parse import urlencode
 
 from .. import platform_tools, util
 from ..files import FileFormat
@@ -226,13 +227,6 @@ class ComfyClient(Client):
 
         loras = nodes.options("LoraLoader", "lora_name")
         available_resources.update(_find_loras(loras))
-
-        # Workarounds for DirectML
-        if self.device_info.type == "privateuseone":
-            # OmniSR causes a crash
-            for n in [2, 3, 4]:
-                id = resource_id(ResourceKind.upscaler, Arch.all, UpscalerName.fast_x(n))
-                available_resources[id] = models.default_upscaler
 
     async def discover_models(self, refresh: bool):
         if refresh:
@@ -599,6 +593,11 @@ class ComfyClient(Client):
             tiled_vae=settings.tiled_vae,
             dynamic_caching=settings.dynamic_caching,
         )
+
+    async def lora_hash(self, filename: str) -> str | None:
+        query = urlencode({"filename": filename})
+        info = await self._get(f"api/etn/model_info/loras?{query}", timeout=300)
+        return info.get(filename, {}).get("hash")
 
     async def upload_loras(self, work: WorkflowInput, local_job_id: str):
         for file in loras_to_upload(work, self.models):

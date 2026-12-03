@@ -11,15 +11,16 @@ from krita import Document as MockKritaDocument
 from krita import Krita
 from PyQt6.QtCore import QByteArray
 
-from ai_diffusion.backend.api import FillMode, InpaintMode
+from ai_diffusion.backend.api import InpaintMode, LoraInput
 from ai_diffusion.backend.resources import ControlMode
 from ai_diffusion.document import KritaDocument
 from ai_diffusion.image import Bounds, Extent, Image, ImageCollection
 from ai_diffusion.model.connection import Connection
+from ai_diffusion.model.control import PromptKind
 from ai_diffusion.model.custom_workflow import WorkflowCollection
 from ai_diffusion.model.jobs import Job, JobKind, JobParams, JobState
-from ai_diffusion.model.model import DocumentModel, InpaintContext, QueueMode
-from ai_diffusion.persistence import ModelSync, RecentlyUsedSync
+from ai_diffusion.model.model import DocumentModel, InpaintContext, MaskSource, QueueMode
+from ai_diffusion.persistence import ModelSync, RecentlyUsedSync, _upgrade
 from ai_diffusion.settings import Settings
 from ai_diffusion.style import Style, Styles
 
@@ -97,12 +98,13 @@ def test_recently_used(workflows_dir: Path, tmp_path: Path):
 
         style1 = _make_style("custom.json", "custom_sd15.safetensors")
         model1.style = style1
+        edit_style = Styles.list().find("built-in/qwen-edit.json")
+        assert edit_style is not None
+        model1.edit_style = edit_style
         model1.batch_count = 4
         model1.translation_enabled = False
         model1.inpaint.mode = InpaintMode.fill
-        model1.inpaint.fill = FillMode.blur
         model1.inpaint.use_inpaint = False
-        model1.inpaint.use_prompt_focus = True
         model1.inpaint.context = InpaintContext.entire_image
         model1.upscale.upscaler = "RealESRGAN_x4plus.pth"
 
@@ -113,12 +115,11 @@ def test_recently_used(workflows_dir: Path, tmp_path: Path):
         recently_used2.track(model2)
 
         # model2 has no annotation → values are taken from recently_used
+        assert model2.edit_style is edit_style
         assert model2.batch_count == 4
         assert model2.translation_enabled is False
         assert model2.inpaint.mode is InpaintMode.fill
-        assert model2.inpaint.fill is FillMode.blur
         assert model2.inpaint.use_inpaint is False
-        assert model2.inpaint.use_prompt_focus is True
         assert model2.inpaint.context is InpaintContext.entire_image
         assert model2.upscale.upscaler == "RealESRGAN_x4plus.pth"
     finally:
@@ -132,6 +133,34 @@ def test_recently_used(workflows_dir: Path, tmp_path: Path):
 
 
 @qtapp
+async def test_load_legacy_document(workflows_dir: Path):
+    """Documents saved before custom inpaint mode, fill mode and prompt focus were removed
+    still load correctly."""
+    krita_doc = Krita.instance().openDocument("test")
+    legacy_state = {
+        "version": 1,
+        "batch_count": 3,
+        "inpaint": {
+            "mode": 6,  # InpaintMode.custom, removed in v2.0
+            "fill": 2,  # FillMode.blur, removed as custom setting in v2.0
+            "use_inpaint": False,
+            "use_prompt_focus": True,  # removed in v2.0
+            "context": InpaintContext.entire_image.value,
+        },
+    }
+    annotation = QByteArray(json.dumps(legacy_state).encode())
+    krita_doc.setAnnotation("ai_diffusion/ui.json", "AI Diffusion Plugin: ui.json", annotation)
+
+    model = _make_model(krita_doc, workflows_dir)
+    _sync = ModelSync(model)
+
+    assert model.batch_count == 3
+    assert model.inpaint.mode is InpaintMode.automatic
+    assert model.inpaint.use_inpaint is False
+    assert model.inpaint.context is InpaintContext.entire_image
+
+
+@qtapp
 async def test_sync(workflows_dir: Path):
     """ModelSync persists DocumentModel state as a document annotation and restores it when a new
     ModelSync is created for the same document."""
@@ -141,8 +170,12 @@ async def test_sync(workflows_dir: Path):
 
     style = _make_style("synced.json", "synced_sd15.safetensors")
     model1.style = style
+    edit_style = Styles.list().find("built-in/qwen-edit.json")
+    assert edit_style is not None
+    model1.edit_style = edit_style
     model1.batch_count = 3
     model1.strength = 0.75
+    model1.loras = [LoraInput("folder/detail.safetensors", 0.65), LoraInput("off.safetensors", 0)]
     model1.seed = 12345
     model1.fixed_seed = True
     model1.translation_enabled = False
@@ -150,13 +183,25 @@ async def test_sync(workflows_dir: Path):
     model1.regions.positive = "a majestic mountain"
     model1.regions.negative = "blurry"
     model1.inpaint.mode = InpaintMode.fill
-    model1.inpaint.fill = FillMode.blur
     model1.inpaint.use_inpaint = False
-    model1.inpaint.use_prompt_focus = True
-    model1.live.strength = 0.55
+    model1.live.zoom = 1.33
+    model1.live.pan_x = 42.0
+    model1.live.pan_y = -16.5
+    model1.live.rotation = 32.0
+    model1.live.mirrored = True
+    model1.live.track = True
     model1.upscale.upscaler = "4x-UltraSharp.pt"
     model1.upscale.strength = 0.42
     model1.upscale.use_diffusion = False
+    region = model1.regions.emplace()
+    region.positive = "regional prompt"
+    region.positive_edit = "edit prompt"
+    model1.control.emplace(model1.regions).mode = ControlMode.reference
+    model1.control.emplace(region).mode = ControlMode.depth
+    model1.control.emplace(region).mode = ControlMode.reference
+    model1.layers.create("prompt reference", Image.create(Extent(64, 64)), Bounds(0, 0, 64, 64))
+    model1.regions.positive_edit = "Use <layer:prompt reference:0.7>"
+    assert len(model1.control.all) == 4
 
     # Create sync and let it flush (it saves immediately on construction and on demand)
     sync1 = ModelSync(model1)
@@ -171,8 +216,10 @@ async def test_sync(workflows_dir: Path):
     model2 = DocumentModel(doc2, conn2, wf_coll2)
     _sync2 = ModelSync(model2)  # triggers _load() from annotation
 
+    assert model2.edit_style is edit_style
     assert model2.batch_count == model1.batch_count
     assert model2.strength == pytest.approx(model1.strength)
+    assert model2.loras == model1.loras
     assert model2.seed == model1.seed
     assert model2.fixed_seed == model1.fixed_seed
     assert model2.translation_enabled == model1.translation_enabled
@@ -180,13 +227,88 @@ async def test_sync(workflows_dir: Path):
     assert model2.regions.positive == model1.regions.positive
     assert model2.regions.negative == model1.regions.negative
     assert model2.inpaint.mode is model1.inpaint.mode
-    assert model2.inpaint.fill is model1.inpaint.fill
     assert model2.inpaint.use_inpaint == model1.inpaint.use_inpaint
-    assert model2.inpaint.use_prompt_focus == model1.inpaint.use_prompt_focus
-    assert model2.live.strength == pytest.approx(model1.live.strength)
+    assert model2.live.zoom == pytest.approx(model1.live.zoom)
+    assert model2.live.pan_x == pytest.approx(model1.live.pan_x)
+    assert model2.live.pan_y == pytest.approx(model1.live.pan_y)
+    assert model2.live.rotation == pytest.approx(model1.live.rotation)
+    assert model2.live.mirrored == model1.live.mirrored
+    assert model2.live.track == model1.live.track
     assert model2.upscale.upscaler == model1.upscale.upscaler
     assert model2.upscale.strength == pytest.approx(model1.upscale.strength)
     assert model2.upscale.use_diffusion == model1.upscale.use_diffusion
+    assert len(model2.control.all) == 4
+    common, regional, edit, prompt_reference = model2.control.all
+    assert prompt_reference.prompt_kind is PromptKind.edit
+    assert prompt_reference.layer.name == "prompt reference"
+    assert prompt_reference.strength == 35
+    model2.regions.positive_edit = "Use <layer:prompt reference:0.5>"
+    assert prompt_reference.strength == 25
+    model2.regions.positive_edit = ""
+    assert model2.control.all == [common, regional, edit]
+    assert common.region is None
+    assert regional.region is None
+    regional.mode = ControlMode.reference
+    restored_region = next(iter(model2.regions))
+    assert regional.region is restored_region
+    assert restored_region.positive == "regional prompt"
+    assert edit.region is restored_region
+    assert restored_region.positive_edit == "edit prompt"
+
+
+def test_upgrade_v1():
+    """Version 1 documents stored separate edit-mode prompts and regions. Upgrading merges them
+    into the shared regions and remaps the control layer region indices."""
+    state: dict = {
+        "version": 1,
+        "region_only": True,
+        "root": {"positive": "gen text", "negative": "bad"},
+        "edit": {"positive": "edit text", "negative": "worse"},
+        "regions": [
+            {"layer_ids": "a", "positive": "region gen", "control": [{"id": "ra"}]},
+            {"layer_ids": "b", "positive": ""},
+        ],
+        "edit_regions": [
+            {"layer_ids": "a", "positive": "region edit"},
+            {"layer_ids": "c", "positive": "new edit", "control": [{"id": "rc"}]},
+        ],
+        # [generate root, edit root, *regions, *edit regions]
+        "control": [{"id": f"c{i}", "region": i} for i in range(6)],
+    }
+
+    _upgrade(state)
+
+    assert state["version"] == 2
+    assert state["mask_source"] == MaskSource.region.value
+    assert state["root"] == {
+        "positive_gen": "gen text",
+        "positive_edit": "edit text",
+        "negative": "bad",
+    }
+    assert state["regions"] == [
+        {"layer_ids": "a", "positive_gen": "region gen", "positive_edit": "region edit"},
+        {"layer_ids": "b", "positive_gen": ""},
+        {"layer_ids": "c", "positive_edit": "new edit"},
+    ]
+    # region controls first, then the flattened ones: [root, region a, region b, region c]
+    assert [c["id"] for c in state["control"]] == ["ra", "rc", "c0", "c1", "c2", "c3", "c4", "c5"]
+    assert [c["region"] for c in state["control"]] == [1, 3, 0, 0, 1, 2, 1, 3]
+
+
+def test_upgrade_v1_region_controls():
+    """Version 1 documents from before control layers were flattened kept them in the region
+    they were linked to, and the remaining controls were all linked to the root region."""
+    state: dict = {
+        "version": 1,
+        "root": {"positive": "gen text"},
+        "regions": [{"layer_ids": "a", "positive": "", "control": [{"id": "ra"}]}],
+        "control": [{"id": "root"}],
+    }
+
+    _upgrade(state)
+
+    assert state["regions"] == [{"layer_ids": "a", "positive_gen": ""}]
+    assert state["control"] == [{"id": "ra", "region": 1}, {"id": "root", "region": 0}]
 
 
 # ---------------------------------------------------------------------------

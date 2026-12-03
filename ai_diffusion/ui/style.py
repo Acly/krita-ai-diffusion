@@ -5,33 +5,28 @@ from typing import cast
 
 from krita import Krita
 from PyQt6.QtCore import Qt, QUrl, pyqtSignal
-from PyQt6.QtGui import QColor, QDesktopServices, QPalette
+from PyQt6.QtGui import QDesktopServices
 from PyQt6.QtWidgets import (
     QCheckBox,
     QComboBox,
-    QCompleter,
-    QFileDialog,
     QFrame,
     QHBoxLayout,
     QLabel,
-    QLineEdit,
-    QMessageBox,
-    QPushButton,
-    QSpinBox,
     QToolButton,
     QVBoxLayout,
     QWidget,
 )
 
-from ..backend.client import filter_supported_styles, resolve_arch
+from ..backend.client import resolve_arch
 from ..backend.resources import Arch, ResourceId, ResourceKind, search_paths
 from ..backend.server import Server
-from ..files import File, FileFilter, FileFormat, FileSource
+from ..files import FileFilter, FileFormat
 from ..localization import translate as _
 from ..model.root import root
 from ..settings import ServerMode, Setting, settings
 from ..style import SamplerPresets, Style, Styles, StyleSettings
 from . import theme
+from .lora import LoraList
 from .settings_widgets import (
     ComboBoxSetting,
     ExpanderButton,
@@ -43,443 +38,8 @@ from .settings_widgets import (
     SpinBoxSetting,
     SwitchSetting,
     TextSetting,
-    WarningIcon,
 )
-from .switch import SwitchWidget
-from .theme import SignalBlocker, add_header, icon
-from .widget import create_framed_label
-
-
-class LoraItem(QWidget):
-    changed = pyqtSignal()
-    removed = pyqtSignal(QWidget)
-
-    def __init__(self, loras: FileFilter, parent=None):
-        super().__init__(parent)
-        self.setContentsMargins(0, 0, 0, 0)
-
-        self._loras = loras
-        self._current: File | None = None
-        self._is_active = True
-
-        completer = QCompleter(self._loras)
-        completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
-        completer.setFilterMode(Qt.MatchFlag.MatchContains)
-
-        small_font = self.font()
-        small_font.setPointSize(small_font.pointSize() - 1)
-
-        grey_text = self.palette()
-        grey_text.setColor(QPalette.ColorRole.WindowText, QColor(theme.grey))
-
-        self._advanced_button = ExpanderButton(parent=self)
-        self._advanced_button.toggled.connect(self._expand)
-
-        self._select = QComboBox(self)
-        self._select.setEditable(True)
-        self._select.setModel(self._loras)
-        self._select.setCompleter(completer)
-        self._select.setMaxVisibleItems(20)
-        self._select.setMinimumWidth(200)
-        self._select.currentIndexChanged.connect(self._select_lora)
-
-        expander_layout = QHBoxLayout()
-        expander_layout.setContentsMargins(0, 0, 0, 0)
-        expander_layout.setSpacing(0)
-        expander_layout.addWidget(self._advanced_button)
-        expander_layout.addWidget(self._select)
-
-        self._warning_icon = WarningIcon(self)
-
-        self._enabled = SwitchWidget(self)
-        self._enabled.setChecked(True)
-        self._enabled.toggled.connect(self._notify_changed)
-
-        self._strength = QSpinBox(self)
-        self._strength.setMinimum(-400)
-        self._strength.setMaximum(400)
-        self._strength.setSingleStep(5)
-        self._strength.setValue(100)
-        self._strength.setPrefix(_("Strength") + ": ")
-        self._strength.setSuffix("%")
-        self._strength.valueChanged.connect(self._notify_changed)
-
-        self._remove = QToolButton(self)
-        self._remove.setIcon(icon("discard"))
-        self._remove.clicked.connect(self.remove)
-
-        item_layout = QHBoxLayout()
-        item_layout.setContentsMargins(0, 0, 0, 0)
-        item_layout.addLayout(expander_layout, 3)
-        item_layout.addWidget(self._enabled)
-        item_layout.addWidget(self._strength, 1)
-        item_layout.addWidget(self._warning_icon)
-        item_layout.addWidget(self._remove)
-
-        self._advanced = QWidget(self)
-        self._advanced.setVisible(False)
-
-        self._warning_text = QLabel(self._advanced)
-        self._warning_text.setStyleSheet(f"color: {theme.yellow}; font-weight: bold;")
-        self._warning_text.setVisible(False)
-
-        trigger_label = QLabel(_("Trigger words"), parent=self._advanced)
-        trigger_help = _("Optional text which is added to the prompt when the LoRA is used")
-        self._trigger_edit = QLineEdit(parent=self._advanced)
-        self._trigger_edit.setPlaceholderText(trigger_help)
-        self._trigger_edit.textChanged.connect(self._set_triggers)
-
-        trigger_layout = QVBoxLayout()
-        trigger_layout.addWidget(trigger_label)
-        trigger_layout.addWidget(self._trigger_edit)
-
-        default_label = QLabel(_("Default Strength"), parent=self._advanced)
-        default_frame, self._default_strength_value = create_framed_label("100%", self._advanced)
-        self._default_strength_button = QPushButton(_("Set Default"), parent=self._advanced)
-        self._default_strength_button.clicked.connect(self._set_default_strength)
-
-        default_strength_frame_layout = QHBoxLayout()
-        default_strength_frame_layout.setContentsMargins(0, 0, 0, 0)
-        default_strength_frame_layout.addWidget(default_frame)
-        default_strength_frame_layout.addWidget(self._default_strength_button)
-        default_strength_layout = QVBoxLayout()
-        default_strength_layout.addWidget(default_label)
-        default_strength_layout.addLayout(default_strength_frame_layout)
-
-        meta_layout = QHBoxLayout()
-        meta_layout.addLayout(trigger_layout, 3)
-        meta_layout.addLayout(default_strength_layout, 1)
-
-        self._file_id_label = QLabel(parent=self._advanced)
-        self._file_id_label.setFont(small_font)
-        self._file_id_label.setPalette(grey_text)
-
-        self._file_path_label = QLabel(parent=self._advanced)
-        self._file_path_label.setFont(small_font)
-        self._file_path_label.setPalette(grey_text)
-
-        advanced_layout = QVBoxLayout()
-        advanced_layout.setContentsMargins(3, 2, 0, 2)
-        advanced_layout.addWidget(self._warning_text)
-        advanced_layout.addLayout(meta_layout)
-        advanced_layout.addWidget(self._file_id_label)
-        advanced_layout.addWidget(self._file_path_label)
-
-        line = QFrame(self)
-        line.setObjectName("LeftIndent")
-        line.setStyleSheet(f"#LeftIndent {{ color: {theme.line};  }}")
-        line.setFrameShape(QFrame.Shape.VLine)
-        line.setLineWidth(1)
-
-        pad_layout = QHBoxLayout()
-        pad_layout.setContentsMargins(7, 0, 34, 10)
-        pad_layout.addWidget(line)
-        pad_layout.addLayout(advanced_layout)
-        self._advanced.setLayout(pad_layout)
-
-        layout = QVBoxLayout()
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.addLayout(item_layout)
-        layout.addWidget(self._advanced)
-        self.setLayout(layout)
-
-        if self._loras.rowCount() > 0:
-            self._select_lora()
-
-    def _expand(self):
-        self._advanced.setVisible(self._advanced_button.isChecked())
-
-    def _notify_changed(self):
-        self._update()
-        self.changed.emit()
-
-    def _update(self):
-        if self._current:
-            self._file_id_label.setText(f"ID: {self._current.id}")
-            if FileSource.local in self._current.source and self._current.path:
-                path = str(self._current.path)
-                if len(path) > 80:
-                    path = "..." + path[-80:]
-                self._file_path_label.setText(_("Local file") + f": {path}")
-                self._file_path_label.setVisible(True)
-            else:
-                self._file_path_label.setVisible(False)
-            if strength := self._current.meta("lora_strength"):
-                istrength = int(strength * 100)
-                self._default_strength_value.setText(f"{istrength}%")
-                self._default_strength_button.setEnabled(istrength != self._strength.value())
-            else:
-                self._default_strength_value.setText("100%")
-                self._default_strength_button.setEnabled(self._strength.value() != 100)
-            self._trigger_edit.setText(self._current.meta("lora_triggers", ""))
-            self._show_lora_warnings(self._current)
-
-    def _select_lora(self):
-        id = self._select.currentData()
-        file = root.files.loras.find(id)
-        if file and file != self._current:
-            self._current = file
-            default_strength = int(file.meta("lora_strength", 1.0) * 100)
-            if default_strength != self._strength.value():
-                self._strength.setValue(default_strength)
-            if trigger_words := file.meta("lora_triggers", ""):
-                self._trigger_edit.setText(trigger_words)
-            self._notify_changed()
-
-    def _set_triggers(self):
-        value = self._trigger_edit.text()
-        if self._current and self._current.meta("lora_triggers") != value:
-            root.files.loras.set_meta(self._current, "lora_triggers", value)
-
-    def _set_default_strength(self):
-        if self._current and self._current.meta("lora_strength") != self.strength:
-            root.files.loras.set_meta(self._current, "lora_strength", self.strength)
-            self._update()
-
-    def remove(self):
-        self.removed.emit(self)
-
-    @property
-    def strength(self):
-        return self._strength.value() / 100
-
-    @strength.setter
-    def strength(self, value: float):
-        value_int = int(value * 100)
-        if value_int != self._strength.value():
-            self._strength.setValue(value_int)
-
-    @property
-    def value(self):
-        if self._current is None:
-            return {"name": "", "strength": 1.0, "enabled": True}
-        return {
-            "name": self._current.id,
-            "strength": self.strength,
-            "enabled": self._enabled.isChecked(),
-        }
-
-    @value.setter
-    def value(self, v: dict):
-        new_value = root.files.loras.find(v["name"]) or File.remote(v["name"])
-        ui_name = self._select.currentText()
-        if self._current is None or new_value.id != self._current.id or ui_name != new_value.name:
-            self._current = new_value
-            index = self._select.findData(new_value.id)
-            if index >= 0:
-                self._select.setCurrentIndex(index)
-            else:
-                self._select.setEditText(self._current.name)
-        self.strength = v["strength"]
-        self._enabled.setChecked(v.get("enabled", True))
-        self._update()
-
-    @property
-    def is_active(self):
-        """False if item is kept alive for reuse but not displayed."""
-        return self._is_active
-
-    @is_active.setter
-    def is_active(self, value: bool):
-        self._is_active = value
-        self.setVisible(value)  # isVisible() can be False depending on UI state, even if active
-
-    def start_apply_filter(self):
-        self._select.blockSignals(True)
-
-    def apply_filter(self):
-        # filter available items _without_ changing current selection
-        if self._current and self._current.id != self._select.currentData():
-            self._select.setEditText(self._current.name)
-        self._select.blockSignals(False)
-
-    def reset(self):
-        self._current = None
-        self.strength = 1.0
-        self._enabled.setChecked(True)
-        self._select.setCurrentIndex(0)
-        if self._loras.rowCount() > 0:
-            self._select_lora()
-
-    def _show_lora_warnings(self, lora: File):
-        if client := root.connection.client_if_connected:
-            special_loras = [
-                file
-                for res, file in client.models.resources.items()
-                if file is not None and res.startswith("lora-")
-            ]
-            file_ref = root.files.loras.find(lora.id)
-            if file_ref is None or file_ref.source is FileSource.unavailable:
-                self._warning_icon.show_message(_lora_not_installed_warning)
-                self._warning_text.setText(_lora_not_installed_warning)
-                self._warning_text.setVisible(True)
-            elif lora.id in special_loras:
-                self._warning_icon.show_message(_special_lora_warning)
-                self._warning_text.setText(_special_lora_warning)
-                self._warning_text.setVisible(True)
-            else:
-                self._warning_icon.hide()
-                self._warning_text.setVisible(False)
-
-
-_lora_not_installed_warning = _("The LoRA file is not installed on the server.")
-_special_lora_warning = _(
-    "This LoRA is usually added automatically by a Sampler or Control Layer when needed.\nIt is not required to add it manually here."
-)
-
-
-class LoraList(QWidget):
-    value_changed = pyqtSignal()
-
-    open_folder_button: QToolButton | None = None
-    last_filter = "All"
-
-    def __init__(self, setting: Setting, parent=None):
-        super().__init__(parent)
-        self._items: list[LoraItem] = []
-        self._loras = FileFilter(root.files.loras)
-        self._loras.available_only = True
-
-        self._layout = QVBoxLayout()
-        self._layout.setContentsMargins(0, 0, 0, 0)
-        self.setLayout(self._layout)
-
-        header_layout = QHBoxLayout()
-        header_layout.setContentsMargins(0, 0, 0, 0)
-        header_text_layout = QVBoxLayout()
-        add_header(header_text_layout, setting)
-        header_layout.addLayout(header_text_layout, 5)
-
-        self._add_button = QPushButton(_("Add"), self)
-        self._add_button.setMinimumWidth(100)
-        self._add_button.clicked.connect(self._add_item)
-        header_layout.addWidget(self._add_button, 1)
-
-        self._upload_button = QPushButton(icon("upload"), "  " + _("Upload"), self)
-        self._upload_button.setToolTip(_("Import a LoRA file from your local system"))
-        self._upload_button.clicked.connect(self._upload_lora)
-        header_layout.addWidget(self._upload_button, 1)
-
-        self._filter_combo = QComboBox(self)
-        self._filter_combo.currentIndexChanged.connect(self._set_filtered_names)
-        header_layout.addWidget(self._filter_combo, 2)
-
-        self._refresh_button = QToolButton(self)
-        self._refresh_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
-        self._refresh_button.setIcon(Krita.instance().icon("reload-preset"))
-        self._refresh_button.setToolTip(_("Look for new LoRA files"))
-        self._refresh_button.clicked.connect(root.connection.refresh)
-        header_layout.addWidget(self._refresh_button, 0)
-
-        if settings.server_mode is ServerMode.managed:
-            open_folder = self.open_folder_button = QToolButton(self)
-            open_folder.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
-            open_folder.setIcon(Krita.instance().icon("document-open"))
-            open_folder.setToolTip(_("Open folder containing LoRA files"))
-            header_layout.addWidget(open_folder, 0)
-
-        self._layout.addLayout(header_layout)
-
-        self._item_list = QVBoxLayout()
-        self._item_list.setContentsMargins(0, 0, 0, 0)
-        self._layout.addLayout(self._item_list)
-
-        root.files.loras.rowsInserted.connect(self._collect_filters)
-        root.files.loras.rowsRemoved.connect(self._collect_filters)
-        self._collect_filters()
-
-    def _add_item(self, lora: dict | File | None = None):
-        assert self._item_list is not None
-        for i in self._items:
-            if not i.is_active:
-                item = i  # reuse existing item to avoid cost of creating new ones
-                item.is_active = True
-                break
-        else:
-            item = LoraItem(self._loras, parent=self)
-            item.changed.connect(self._update_item)
-            item.removed.connect(self._remove_item)
-            self._items.append(item)
-
-        if isinstance(lora, dict):
-            item.value = lora
-        elif isinstance(lora, File):
-            item.value = {"name": lora.id, "strength": 1.0}
-        else:
-            item.reset()
-        self._item_list.addWidget(item)
-        self.value_changed.emit()
-
-    def _remove_item(self, item: LoraItem):
-        # removing and creating items is slow, hiding allows reuse
-        item.is_active = False
-        self._item_list.removeWidget(item)
-        self.value_changed.emit()
-
-    def _update_item(self):
-        self.value_changed.emit()
-
-    def _collect_filters(self):
-        with SignalBlocker(self._filter_combo):
-            self._filter_combo.clear()
-            self._filter_combo.addItem(icon("filter"), "All")
-            folders = set()
-            for lora in root.files.loras:
-                if lora.source is not FileSource.unavailable:
-                    parts = Path(lora.id).parts
-                    folders.update("/".join(parts[:i]) for i in range(1, len(parts)))
-            folder_icon = Krita.instance().icon("document-open")
-            for folder in sorted(folders, key=lambda x: x.lower()):
-                self._filter_combo.addItem(folder_icon, folder)
-        self._filter_combo.setCurrentText(LoraList.last_filter)
-        self._add_button.setEnabled(root.files.loras.rowCount() > 0)
-
-    def _set_filtered_names(self):
-        LoraList.last_filter = self.filter
-        for item in self._items:
-            item.start_apply_filter()
-        self._loras.name_prefix = self.filter_prefix
-        for item in self._items:
-            item.apply_filter()
-
-    def _upload_lora(self):
-        filepath = QFileDialog.getOpenFileName(
-            self, _("Select LoRA file"), None, "LoRA files (*.safetensors)"
-        )
-        if filepath[0]:
-            path = Path(filepath[0])
-            if client := root.connection.client_if_connected:
-                max_size = client.features.max_upload_size
-                if max_size and path.stat().st_size > max_size:
-                    _show_file_too_large_warning(max_size, self)
-                    return
-            file = File.local(path, FileFormat.lora, compute_hash=True)
-            root.files.loras.add(file)
-            self._add_item(file)
-
-    @property
-    def filter(self):
-        return self._filter_combo.currentText()
-
-    @property
-    def filter_prefix(self):
-        return self.filter if self.filter != "All" else ""
-
-    @property
-    def value(self):
-        return [item.value for item in self._items if item.is_active]
-
-    @value.setter
-    def value(self, v: list[dict | File]):
-        for item in self._items:
-            self._remove_item(item)
-        for lora in v:
-            self._add_item(lora)
-
-
-def _show_file_too_large_warning(max_size: int, parent=None):
-    msg = _("The file is too large to be uploaded. Files up to a size of {size} MB are supported.")
-    QMessageBox.warning(parent, _("File too large"), msg.format(size=max_size / (1024**2)))
+from .theme import SignalBlocker, add_header
 
 
 class SamplerWidget(QWidget):
@@ -515,11 +75,11 @@ class SamplerWidget(QWidget):
         info_layout.addWidget(self._user_presets_link)
 
         self._steps = SliderSetting(StyleSettings.sampler_steps, self, 1, 100, suffix=" steps")
-        self._steps.slider.setSoftMaximum(50)
+        self._steps.soft_max = 50
         self._steps.value_changed.connect(self.notify_changed)
 
         self._cfg = SliderSetting(StyleSettings.cfg_scale, self, 1.0, 24.0, decimals=1)
-        self._cfg.slider.setSoftMaximum(12.0)
+        self._cfg.soft_max = 12.0
         self._cfg.value_changed.connect(self.notify_changed)
 
         extended_layout = QVBoxLayout()
@@ -694,7 +254,7 @@ class StylePresets(SettingsTab):
         self._clip_skip_check.toggled.connect(self._toggle_clip_skip)
 
         self._resolution_spin = self._style_widgets["preferred_resolution"] = SpinBoxSetting(
-            StyleSettings.preferred_resolution, self, 0, 2048, step=8
+            StyleSettings.preferred_resolution, self, 0, 8192, step=8
         )
         self._resolution_spin.value_changed.connect(self.write)
         self._layout.addWidget(self._resolution_spin)
@@ -729,10 +289,6 @@ class StylePresets(SettingsTab):
         add("style_prompt", LineEditSetting(StyleSettings.style_prompt, self))
         add("negative_prompt", LineEditSetting(StyleSettings.negative_prompt, self))
 
-        self._edit_style = add(
-            "linked_edit_style", ComboBoxSetting(StyleSettings.linked_edit_style, parent=self)
-        )
-
         sdesc = _("Configure sampler type, steps and CFG to tweak the quality of generated images.")
         add_header(self._layout, Setting(_("Sampler Settings"), "", sdesc))
 
@@ -752,9 +308,6 @@ class StylePresets(SettingsTab):
                 _("Open the folder where checkpoints are stored"),
                 self._open_checkpoints_folder,
             )
-        if self._loras.open_folder_button:
-            self._loras.open_folder_button.clicked.connect(self._open_lora_folder)
-
         self._populate_style_list()
         Styles.list().changed.connect(self._update_style_list)
 
@@ -822,9 +375,6 @@ class StylePresets(SettingsTab):
         else:
             self._open_folder(Path("models/diffusion_models"))
 
-    def _open_lora_folder(self):
-        self._open_folder(Path("models/loras"))
-
     def _open_folder(self, subfolder: Path):
         if self.server.comfy_dir is not None:
             folder = self.server.path / subfolder
@@ -867,20 +417,6 @@ class StylePresets(SettingsTab):
                 self._checkpoint_warning.setText("\n".join(warn))
                 self._checkpoint_warning.setVisible(True)
 
-    def _show_edit_style(self, style: Style):
-        arch = resolve_arch(style, root.connection.client_if_connected)
-        self._edit_style.visible = not arch.supports_edit
-
-    def _setup_edit_style(self):
-        client = root.connection.client_if_connected
-        edit_styles = [(_("None"), "")]
-        edit_styles.extend(
-            (s.name, s.filename)
-            for s in filter_supported_styles(Styles.list(), client)
-            if s != self.current_style and resolve_arch(s, client).supports_edit
-        )
-        self._edit_style.set_items(edit_styles)
-
     def _read_checkpoint(self, style: Style):
         if client := root.connection.client_if_connected:
             checkpoint = style.preferred_checkpoint(client.models.checkpoints.keys())
@@ -888,14 +424,12 @@ class StylePresets(SettingsTab):
         elif style.checkpoints:
             self._checkpoint_select.value = style.checkpoints[0]
         self._set_checkpoint_warning()
-        self._show_edit_style(style)
 
     def _write_checkpoint(self, style: Style):
         value = self._checkpoint_select.value
         if isinstance(value, str) and value != "":
             style.checkpoints = [value]
         self._set_checkpoint_warning()
-        self._show_edit_style(style)
 
     def _toggle_preferred_resolution(self, checked: bool):
         if checked and self._resolution_spin.value == 0:
@@ -931,12 +465,13 @@ class StylePresets(SettingsTab):
 
     def _enable_checkpoint_advanced(self):
         arch = resolve_arch(self.current_style, root.connection.client_if_connected)
+        self._loras.set_style_arch(arch)
         if arch.is_sdxl_like:
             valid_archs = (Arch.auto, Arch.sdxl, Arch.illu, Arch.illu_v)
         elif arch.is_flux_like:
             valid_archs = (Arch.auto, Arch.flux, Arch.flux_k)
         elif arch.is_qwen_like:
-            valid_archs = (Arch.auto, Arch.qwen, Arch.qwen_e, Arch.qwen_e_p, Arch.qwen_l)
+            valid_archs = (Arch.auto, Arch.qwen, Arch.qwen_e, Arch.qwen_e_p)
         elif arch.is_flux2:
             valid_archs = (Arch.auto, Arch.flux2_4b, Arch.flux2_9b)
         else:
@@ -967,7 +502,6 @@ class StylePresets(SettingsTab):
         if client := root.connection.client_if_connected:
             default_vae = cast(str, StyleSettings.vae.default)
             self._style_widgets["vae"].set_items([default_vae] + client.models.vae)
-        self._setup_edit_style()
         self._read_style(self.current_style)
 
     def _write(self):

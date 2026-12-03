@@ -16,7 +16,6 @@ from PyQt6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
-    QListWidgetItem,
     QMenu,
     QMessageBox,
     QScrollArea,
@@ -46,13 +45,19 @@ from ..settings import settings
 from ..style import Styles
 from ..util import base_type_match, clamp, ensure
 from . import theme
-from .generation import GenerateButton, HistoryWidget, ProgressBar, QueueButton
-from .live import LivePreviewArea
+from .generation import GenerateButton, ProgressBar
+from .history import PreviewReel
 from .region import ActiveRegionWidget, PromptHeader
 from .settings_widgets import ExpanderButton
 from .switch import SwitchWidget
 from .theme import SignalBlocker
-from .widget import ErrorBox, StyleSelectWidget, TextPromptWidget, WorkspaceSelectWidget
+from .widget import (
+    AdvancedSettingsWidget,
+    ErrorBox,
+    StyleSelectWidget,
+    TextPromptWidget,
+    WorkspaceSelectWidget,
+)
 
 
 class LayerSelect(QComboBox):
@@ -798,19 +803,15 @@ class CustomWorkflowWidget(QWidget):
         )
         self._generate_menu = menu
 
-        self._queue_button = QueueButton(parent=self._bottom)
-        self._queue_button.setFixedHeight(self._generate_button.height() - 2)
+        self._advanced_settings = AdvancedSettingsWidget(parent=self._bottom, show_seamless=False)
 
         self._progress_bar = ProgressBar(self._bottom)
         self._error_box = ErrorBox(self._bottom)
 
+        self._preview_reel = PreviewReel(self._bottom)
+
         self._outputs = WorkflowOutputsWidget(self._bottom)
         self._outputs.expander.toggled.connect(self._update_layout)
-
-        self._history = HistoryWidget(self._bottom)
-        self._history.item_activated.connect(self.apply_result)
-
-        self._live_preview = LivePreviewArea(self._bottom)
 
         self._splitter = QSplitter(Qt.Orientation.Vertical, self)
         self._splitter.addWidget(self._params_scroll)
@@ -850,15 +851,14 @@ class CustomWorkflowWidget(QWidget):
         actions_layout.addWidget(self._generate_button)
         actions_layout.addWidget(self._apply_button)
         actions_layout.addWidget(self._mode_button)
-        actions_layout.addSpacing(4)
-        actions_layout.addWidget(self._queue_button)
         self._bottom_layout = QVBoxLayout(self._bottom)
         self._bottom_layout.addLayout(actions_layout)
         self._bottom_layout.addWidget(self._progress_bar)
         self._bottom_layout.addWidget(self._error_box)
+        self._bottom_layout.addWidget(self._preview_reel, stretch=0)
         self._bottom_layout.addWidget(self._outputs, stretch=0)
-        self._bottom_layout.addWidget(self._history, stretch=3)
-        self._bottom_layout.addWidget(self._live_preview, stretch=5)
+        self._bottom_layout.addWidget(self._advanced_settings)
+        self._bottom_layout.addStretch()
         self.setLayout(layout)
 
         self._update_ui()
@@ -881,7 +881,7 @@ class CustomWorkflowWidget(QWidget):
             self._model = model
             self._model_bindings = [
                 bind(model, "workspace", self._workspace_select, "value", Bind.one_way),
-                bind(model, "style", self._style_widget, "value"),
+                bind(model, "active_style", self._style_widget, "value"),
                 bind(model, "error", self._error_box, "error", Bind.one_way),
                 bind_combo(model.custom, "workflow_id", self._workflow_select, Bind.one_way),
                 bind(model.custom, "outputs", self._outputs, "value", Bind.one_way),
@@ -890,12 +890,11 @@ class CustomWorkflowWidget(QWidget):
                 model.custom.graph_changed.connect(self._update_current_workflow),
                 model.custom.mode_changed.connect(self._update_ui),
                 model.custom.is_live_changed.connect(self._update_ui),
-                model.custom.result_available.connect(self._live_preview.show_image),
                 model.custom.has_result_changed.connect(self._apply_button.setEnabled),
             ]
-            self._queue_button.model = model
+            self._advanced_settings.model = model
             self._progress_bar.model = model
-            self._history.model_ = model
+            self._preview_reel.model_ = model
             self._prompt_widget.region = model.regions
             self._update_current_workflow()
             self._update_ui()
@@ -919,8 +918,7 @@ class CustomWorkflowWidget(QWidget):
 
     def _update_ui(self):
         is_live_mode = self.model.custom.mode is CustomGenerationMode.live
-        self._history.setVisible(not is_live_mode)
-        self._live_preview.setVisible(is_live_mode)
+        self._preview_reel.setVisible(not is_live_mode)
         self._apply_button.setVisible(is_live_mode)
         self._apply_button.setEnabled(self.model.custom.has_result)
 
@@ -993,10 +991,6 @@ class CustomWorkflowWidget(QWidget):
 
     def _splitter_moved(self, pos: int, index: int):
         self.model.custom.params_ui_height = self._splitter.sizes()[0]
-
-    def apply_result(self, item: QListWidgetItem):
-        job_id, index = self._history.item_info(item)
-        self.model.apply_generated_result(job_id, index)
 
     def apply_live_result(self):
         image, params = self.model.custom.live_result

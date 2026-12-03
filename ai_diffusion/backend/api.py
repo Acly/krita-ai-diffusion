@@ -36,7 +36,6 @@ class ImageInput:
     initial_image: Image | None = None
     hires_image: Image | None = None
     hires_mask: Image | None = None
-    layer_count: int = 1
 
     @staticmethod
     def from_extent(e: Extent):
@@ -121,7 +120,6 @@ class InpaintMode(Enum):
     add_object = 3
     remove_object = 4
     replace_background = 5
-    custom = 6
 
 
 class InpaintContext(Enum):

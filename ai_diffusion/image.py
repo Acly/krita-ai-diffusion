@@ -6,7 +6,7 @@ from collections.abc import Callable, Iterable
 from enum import Enum
 from math import sqrt
 from pathlib import Path
-from typing import NamedTuple, SupportsIndex
+from typing import Any, NamedTuple, SupportsIndex, cast
 
 from PyQt6.QtCore import QBuffer, QByteArray, QFile, QIODevice, QRect, QSize, Qt
 from PyQt6.QtGui import (
@@ -171,14 +171,17 @@ class Bounds(NamedTuple):
         return x >= 0 and x < self.width and y >= 0 and y < self.height
 
     @staticmethod
-    def scale(b: Bounds, scale: float):
-        if scale == 1:
+    def scale(b: Bounds, scale: float | tuple[float, float]):
+        if not isinstance(scale, tuple):
+            scale = (scale, scale)
+        if scale == (1, 1):
             return b
-
-        def apply(x):
-            return round(x * scale)
-
-        return Bounds(apply(b.x), apply(b.y), apply(b.width), apply(b.height))
+        return Bounds(
+            round(b.x * scale[0]),
+            round(b.y * scale[1]),
+            max(1, round(b.width * scale[0])),
+            max(1, round(b.height * scale[1])),
+        )
 
     @staticmethod
     def pad(bounds: Bounds, padding: int, min_size=0, multiple=8, square=False):
@@ -935,12 +938,27 @@ class ImageCollection:
 class Mask:
     def __init__(self, bounds: Bounds, data: QImage | QByteArray):
         self.bounds = bounds
+        self._image: QImage | None = None
+        self._data: QByteArray | None = None
         if isinstance(data, QImage):
-            self.image: QImage = data
+            self._image = data
         else:
-            assert len(data) == bounds.width * bounds.height
-            self.image = Image.from_packed_bytes(data, bounds.extent, channels=1)._qimage
-            assert not self.image.isNull()
+            self._data = data
+
+    def load_bytes(self):
+        extent = self.bounds.extent
+        assert self._data and len(self._data) == extent.width * extent.height
+        raw = cast(bytes, memoryview(cast(Any, self._data)))
+        self._image = QImage(
+            raw, extent.width, extent.height, extent.width, QImage.Format.Format_Grayscale8
+        )
+        return self._image
+
+    @property
+    def image(self):
+        if self._image is None:
+            return self.load_bytes()
+        return self._image
 
     @staticmethod
     def transparent(bounds: Bounds):

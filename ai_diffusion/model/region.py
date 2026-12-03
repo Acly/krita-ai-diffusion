@@ -13,7 +13,6 @@ from ..image import Bounds, Extent, Image
 from ..settings import settings
 from ..style import Style
 from . import model
-from .control import ControlLayerList
 from .jobs import JobRegion
 from .properties import ObservableProperties, Property
 
@@ -33,18 +32,38 @@ class Region(QObject, ObservableProperties):
     _layers: list[QUuid]
 
     layer_ids = Property("", persist=True, setter="_set_layer_ids")
-    positive = Property("", persist=True)
-    control: ControlLayerList
+    positive_gen = Property("", persist=True)
+    positive_edit = Property("", persist=True)
 
     layer_ids_changed = pyqtSignal(str)
+    positive_gen_changed = pyqtSignal(str)
+    positive_edit_changed = pyqtSignal(str)
     positive_changed = pyqtSignal(str)
     modified = pyqtSignal(QObject, str)
 
-    def __init__(self, parent: RootRegion, model: model.DocumentModel):
+    def __init__(self, parent: RootRegion):
         super().__init__()
         self._parent = parent
         self._layers = []
-        self.control = ControlLayerList(model)
+        parent._model.edit_mode_changed.connect(self._update_positive)
+        parent._model.workspace_changed.connect(self._update_positive)
+        self.positive_gen_changed.connect(self._update_positive)
+        self.positive_edit_changed.connect(self._update_positive)
+
+    @property
+    def positive(self):
+        return self.positive_edit if self._parent._model.is_edit_prompt else self.positive_gen
+
+    @positive.setter
+    def positive(self, value: str):
+        if self._parent._model.is_edit_prompt:
+            self.positive_edit = value
+        else:
+            self.positive_gen = value
+
+    def _update_positive(self, *_):
+        self._parent.prompts_changed.emit()
+        self.positive_changed.emit(self.positive)
 
     def _get_layers(self):
         col = self._parent._model.layers.updated()
@@ -102,16 +121,19 @@ class Region(QObject, ObservableProperties):
         return self.root.find_linked(target) is self
 
     def link_active(self):
-        self.link(self._parent.layers.active)
+        if layer := self._parent.layers.get_active():
+            self.link(layer)
 
     def unlink_active(self):
-        self.unlink(self._parent.layers.active)
+        if layer := self._parent.layers.get_active():
+            self.unlink(layer)
 
     def toggle_active_link(self):
-        if self.is_active_linked:
-            self.unlink_active()
-        else:
-            self.link_active()
+        if layer := self._parent.layers.get_active():
+            if self.is_linked(layer):
+                self.unlink(layer)
+            else:
+                self.link(layer)
 
     @property
     def has_links(self):
@@ -150,20 +172,23 @@ class Region(QObject, ObservableProperties):
 
 class RootRegion(QObject, ObservableProperties):
     """Manages a collection of regions, each of which is linked to one or more layers in the document.
-    Defines text prompt and control layers which are applied to all regions in the collection.
+    Defines text prompts which are applied to all regions in the collection.
     If there are no regions, the root region is used as a default for the entire document.
     """
 
-    positive = Property("", persist=True)
+    positive_gen = Property("", persist=True)
+    positive_edit = Property("", persist=True)
     negative = Property("", persist=True)
     negative_enabled = Property(True)
     negative_enabled_live = Property(True)
-    control: ControlLayerList
 
+    positive_gen_changed = pyqtSignal(str)
+    positive_edit_changed = pyqtSignal(str)
     positive_changed = pyqtSignal(str)
     negative_changed = pyqtSignal(str)
     negative_enabled_changed = pyqtSignal(bool)
     negative_enabled_live_changed = pyqtSignal(bool)
+    prompts_changed = pyqtSignal()
     active_changed = pyqtSignal(Region)
     active_layer_changed = pyqtSignal()
     added = pyqtSignal(Region)
@@ -174,20 +199,38 @@ class RootRegion(QObject, ObservableProperties):
         super().__init__()
         self._model = model
         self._regions: list[Region] = []
-        self.control = ControlLayerList(model)
         self._active: Region | None = None
         self._active_layer: QUuid | None = None
         self._style_connection: QMetaObject.Connection | None = None
         model.layers.active_changed.connect(self._update_active)
         model.layers.parent_changed.connect(self._update_group)
-        model.style_changed.connect(self._handle_style_changed)
-        self._handle_style_changed(model.style)
+        model.active_style_changed.connect(self._handle_style_changed)
+        model.edit_mode_changed.connect(self._update_positive)
+        model.workspace_changed.connect(self._update_positive)
+        self.positive_gen_changed.connect(self._update_positive)
+        self.positive_edit_changed.connect(self._update_positive)
+        self._handle_style_changed(model.active_style)
+
+    @property
+    def positive(self):
+        return self.positive_edit if self._model.is_edit_prompt else self.positive_gen
+
+    @positive.setter
+    def positive(self, value: str):
+        if self._model.is_edit_prompt:
+            self.positive_edit = value
+        else:
+            self.positive_gen = value
+
+    def _update_positive(self, *_):
+        self.prompts_changed.emit()
+        self.positive_changed.emit(self.positive)
 
     def _find_region(self, layer: Layer):
         return next((r for r in self._regions if r.is_linked(layer, RegionLink.direct)), None)
 
     def emplace(self):
-        region = Region(self, self._model)
+        region = Region(self)
         self._regions.append(region)
         return region
 
@@ -223,9 +266,6 @@ class RootRegion(QObject, ObservableProperties):
             result = result.parent_layer
         return result
 
-    def add_control(self):
-        self.active_or_root.control.add()
-
     def is_linked(self, layer: Layer, mode=RegionLink.any):
         return any(r.is_linked(layer, mode) for r in self._regions)
 
@@ -245,7 +285,9 @@ class RootRegion(QObject, ObservableProperties):
         and that will be linked instead.
         """
         layers = self._model.layers
-        target = Region.link_target(layers.active)
+        if (active := layers.get_active()) is None:
+            return
+        target = Region.link_target(active)
         can_link = target.type in [LayerType.paint, LayerType.group] and not self.is_linked(target)
         if can_link:
             layer = target
@@ -339,11 +381,11 @@ class RootRegion(QObject, ObservableProperties):
 
     def _update_negative_enabled(self):
         supported = self._model.arch.supports_cfg
-        self.negative_enabled = supported and self._model.style.cfg_scale > 1
-        self.negative_enabled_live = supported and self._model.style.live_cfg_scale > 1
+        self.negative_enabled = supported and self._model.active_style.cfg_scale > 1
+        self.negative_enabled_live = supported and self._model.active_style.live_cfg_scale > 1
 
     def _add(self, layer: Layer):
-        region = Region(self, self._model)
+        region = Region(self)
         region.link(layer)
         self._regions.append(region)
         self.added.emit(region)
@@ -396,21 +438,53 @@ def process_regions(
     min_coverage=0.02,
     time: int | None = None,
 ):
+    result, jobs = _process_region_masks(root, bounds, parent_layer, min_coverage)
+    controls = root._model.control
+    reference_mapping: dict[str, int] = {}
+    next_index = 2 if root._model.is_editing else 1
+
+    def export_controls(region: Region | None = None):
+        nonlocal next_index
+        inputs, mapping = controls.to_api(bounds, time, region, start_index=next_index)
+        next_index += sum(c.mode.is_ip_adapter for c in inputs)
+        for name, index in mapping.items():
+            if reference_mapping.get(name, 0) == 0:
+                reference_mapping[name] = index
+        return inputs
+
+    result.control = export_controls()
+    parent = root.find_linked(parent_layer) if parent_layer else None
+    if parent:
+        result.control += export_controls(parent)
+    if result.regions:
+        for region_input, job in zip(result.regions, jobs):
+            if not job.is_background and (layer := root.layers.find(QUuid(job.layer_id))):
+                if region := root.find_linked(layer):
+                    region_input.control = export_controls(region)
+    elif jobs and (layer := root.layers.find(QUuid(jobs[0].layer_id))):
+        if (region := root.find_linked(layer)) and region is not parent:
+            result.control += export_controls(region)
+    return result, jobs, reference_mapping
+
+
+def _process_region_masks(
+    root: RootRegion,
+    bounds: Bounds,
+    parent_layer: Layer | None = None,
+    min_coverage=0.02,
+):
     parent_region = None
     if parent_layer and not parent_layer.is_root:
         parent_region = root.find_linked(parent_layer)
 
     parent_prompt = ""
     job_info = []
-    control = root.control.to_api(bounds, time)
     if parent_layer and parent_region:
         parent_prompt = parent_region.positive
-        control += parent_region.control.to_api(bounds, time)
         job_info = [JobRegion(parent_layer.id_string, parent_prompt, bounds)]
     result = ConditioningInput(
         positive=workflow.merge_prompt(parent_prompt, root.positive),
         negative=root.negative,
-        control=control,
     )
 
     # Collect layers with linked regions. Optionally restrict to to child layers of a region.
@@ -441,7 +515,6 @@ def process_regions(
             layer.get_mask(bounds),
             layer_bounds,
             workflow.merge_prompt(region.positive, root.positive),
-            control=region.control.to_api(bounds, time),
         )
         job_params = JobRegion(layer.id_string, region.positive, layer_bounds)
         result_regions.append((region_result, job_params))
@@ -459,7 +532,6 @@ def process_regions(
         if coverage > 0.9 and min_coverage > 0:
             # Single region covers (almost) entire image, don't use regional conditioning.
             result.positive = region.positive
-            result.control += region.control
             return result, [job_region]
         elif coverage < min_coverage:
             # Region has less than minimum coverage, remove it.

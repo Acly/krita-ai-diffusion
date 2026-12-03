@@ -22,13 +22,12 @@ from ..settings import settings
 from . import theme
 from .control import ControlListWidget
 from .widget import (
+    AdvancedSettingsWidget,
     ErrorBox,
-    QueueButton,
     StrengthWidget,
     StyleSelectWidget,
     TextPromptWidget,
     WorkspaceSelectWidget,
-    create_wide_tool_button,
 )
 
 
@@ -68,15 +67,9 @@ class AnimationWidget(QWidget):
         layout.addLayout(prompt_layout)
 
         self.strength_slider = StrengthWidget()
-        self.add_control_button = create_wide_tool_button(
-            "control-add", _("Add Control Layer"), self
-        )
-        strength_layout = QHBoxLayout()
-        strength_layout.addWidget(self.strength_slider.widget())
-        strength_layout.addWidget(self.add_control_button)
-        layout.addLayout(strength_layout)
+        layout.addWidget(self.strength_slider.widget())
 
-        self.control_list = ControlListWidget(self.model.regions.control, parent=self)
+        self.control_list = ControlListWidget(self.model, parent=self)
         layout.addWidget(self.control_list)
 
         mode_layout = QHBoxLayout()
@@ -88,14 +81,7 @@ class AnimationWidget(QWidget):
 
         self.generate_button = QPushButton(self)
         self.generate_button.setMinimumHeight(int(self.generate_button.sizeHint().height() * 1.2))
-
-        self.queue_button = QueueButton(parent=self, supports_batch=False)
-        self.queue_button.setMinimumHeight(self.generate_button.minimumHeight())
-
-        actions_layout = QHBoxLayout()
-        actions_layout.addWidget(self.generate_button)
-        actions_layout.addWidget(self.queue_button)
-        layout.addLayout(actions_layout)
+        layout.addWidget(self.generate_button)
 
         self.progress_bar = QProgressBar(self)
         self.progress_bar.setMinimum(0)
@@ -113,6 +99,9 @@ class AnimationWidget(QWidget):
             QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
         )
         layout.addWidget(self.target_layer)
+
+        self.advanced_settings = AdvancedSettingsWidget(supports_batch=False, parent=self)
+        layout.addWidget(self.advanced_settings)
 
         self.preview_area = QLabel(self)
         self.preview_area.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
@@ -134,7 +123,7 @@ class AnimationWidget(QWidget):
             self._model = model
             self._model_bindings = [
                 bind(model, "workspace", self.workspace_select, "value", Bind.one_way),
-                bind(model, "style", self.style_select, "value"),
+                bind(model, "active_style", self.style_select, "value"),
                 bind(model.animation, "sampling_quality", self.style_select, "quality"),
                 bind(model.regions, "positive", self.prompt_textbox, "text"),
                 bind(model.regions, "negative", self.negative_textbox, "text"),
@@ -146,14 +135,13 @@ class AnimationWidget(QWidget):
                 model.animation.target_image_changed.connect(self.show_result),
                 model.progress_changed.connect(self.update_progress),
                 model.layers.changed.connect(self.update_target_layers),
-                self.add_control_button.clicked.connect(model.regions.add_control),
                 self.prompt_textbox.activated.connect(model.animation.generate),
                 self.negative_textbox.activated.connect(model.animation.generate),
                 self.generate_button.clicked.connect(model.animation.generate),
             ]
-            self.queue_button.model = model
+            self.advanced_settings.model = model
             self.strength_slider.model = model
-            self.control_list.model = model.regions.control
+            self.control_list.model = model
             self.update_mode()
             self.update_target_layers()
             self.preview_area.clear()

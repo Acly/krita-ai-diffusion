@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, fields
 from enum import Enum
 from time import time
 from typing import Any
@@ -12,13 +12,13 @@ from PyQt6.QtGui import QImageReader
 from PyQt6.QtWidgets import QMessageBox
 
 from . import eventloop
-from .backend.api import FillMode, InpaintMode
+from .backend.api import InpaintMode, LoraInput
 from .image import Image, ImageCollection
 from .localization import translate as _
 from .model.control import ControlLayer, ControlLayerList
 from .model.custom_workflow import CustomWorkspace
 from .model.jobs import Job, JobKind, JobParams, JobQueue
-from .model.model import DocumentModel, InpaintContext
+from .model.model import DocumentModel, InpaintContext, MaskSource
 from .model.properties import deserialize, serialize
 from .model.region import Region, RootRegion
 from .settings import settings
@@ -27,7 +27,7 @@ from .util import client_logger as log
 from .util import encode_json
 
 # Version of the persistence format, increment when there are breaking changes
-version = 1
+version = 2
 
 
 @dataclass
@@ -38,19 +38,20 @@ class RecentlyUsedSync:
     """
 
     style: str = ""
+    edit_style: str = ""
     batch_count: int = 1
     translation_enabled: bool = True
     inpaint_mode: str = "automatic"
-    inpaint_fill: str = "neutral"
-    inpaint_use_model: bool = True
-    inpaint_use_prompt_focus: bool = False
+    inpaint_use_model: bool | None = None
     inpaint_context: str = "automatic"
     upscale_model: str = ""
 
     @staticmethod
     def from_settings():
         try:
-            return RecentlyUsedSync(**settings.document_defaults)
+            names = {f.name for f in fields(RecentlyUsedSync)}
+            values = {k: v for k, v in settings.document_defaults.items() if k in names}
+            return RecentlyUsedSync(**values)
         except Exception as e:
             log.warning(f"Failed to load default document settings: {type(e)} {e}")
             return RecentlyUsedSync()
@@ -58,13 +59,16 @@ class RecentlyUsedSync:
     def track(self, model: DocumentModel):
         try:
             if _find_annotation(model.document, "ui.json") is None:
-                model.style = Styles.list().find(self.style) or Styles.list().default
+                if style := Styles.list().find(self.style):
+                    model.style = style
+                if edit_style := Styles.list().find(self.edit_style):
+                    model.edit_style = edit_style
                 model.batch_count = self.batch_count
                 model.translation_enabled = self.translation_enabled
-                model.inpaint.mode = InpaintMode[self.inpaint_mode]
-                model.inpaint.fill = FillMode[self.inpaint_fill]
+                model.inpaint.mode = InpaintMode.__members__.get(
+                    self.inpaint_mode, InpaintMode.automatic
+                )
                 model.inpaint.use_inpaint = self.inpaint_use_model
-                model.inpaint.use_prompt_focus = self.inpaint_use_prompt_focus
                 model.upscale.upscaler = self.upscale_model
                 if self.inpaint_context != InpaintContext.layer_bounds.name:
                     model.inpaint.context = InpaintContext[self.inpaint_context]
@@ -72,12 +76,11 @@ class RecentlyUsedSync:
             log.warning(f"Failed to apply default settings to new document: {type(e)} {e}")
 
         model.style_changed.connect(self._set("style"))
+        model.edit_style_changed.connect(self._set("edit_style"))
         model.batch_count_changed.connect(self._set("batch_count"))
         model.translation_enabled_changed.connect(self._set("translation_enabled"))
         model.inpaint.mode_changed.connect(self._set("inpaint_mode"))
-        model.inpaint.fill_changed.connect(self._set("inpaint_fill"))
         model.inpaint.use_inpaint_changed.connect(self._set("inpaint_use_model"))
-        model.inpaint.use_prompt_focus_changed.connect(self._set("inpaint_use_prompt_focus"))
         model.inpaint.context_changed.connect(self._set("inpaint_context"))
         model.upscale.upscaler_changed.connect(self._set("upscale_model"))
 
@@ -153,34 +156,41 @@ class ModelSync:
         state["custom"] = _serialize_custom(model.custom)
         state["history"] = [asdict(h) for h in self._history]
         state["root"] = _serialize(model.regions)
-        state["edit"] = _serialize(model.edit_regions)
-        state["control"] = [_serialize(c) for c in model.regions.control]
-        state["regions"] = []
-        for region in model.regions:
-            state["regions"].append(_serialize(region))
-            state["regions"][-1]["control"] = [_serialize(c) for c in region.control]
+        state["regions"] = [_serialize(r) for r in model.regions]
+        regions = [model.regions, *model.regions]
+        state["control"] = [
+            {**_serialize(c), "region": regions.index(c._region)}
+            for c in model.control.all
+            if not c.prompt_kind
+        ]
         state_str = json.dumps(state, indent=2, default=encode_json)
         state_bytes = QByteArray(state_str.encode("utf-8"))
         model.document.annotate("ui.json", state_bytes)
 
     def _load(self, model: DocumentModel, state_bytes: bytes):
         state = json.loads(state_bytes.decode("utf-8"))
+        _upgrade(state)
         model.try_set_preview_layer(state.get("preview_layer", ""))
+        state["loras"] = [LoraInput.from_dict(lora) for lora in state.get("loras", [])]
         _deserialize(model, state)
-        _deserialize(model.inpaint, state.get("inpaint", {}))
+        inpaint_state = state.get("inpaint", {})
+        if inpaint_state.get("mode") not in InpaintMode._value2member_map_:
+            inpaint_state["mode"] = InpaintMode.automatic.value
+        _deserialize(model.inpaint, inpaint_state)
         _deserialize(model.upscale, state.get("upscale", {}))
         _deserialize(model.live, state.get("live", {}))
         _deserialize(model.animation, state.get("animation", {}))
         _deserialize_custom(model.custom, state.get("custom", {}), model.name)
-        _deserialize(model.regions, state.get("root", {}))
-        _deserialize(model.edit_regions, state.get("edit", {}))
+        # Restore manual controls before prompt text reconstructs its own controls.
+        region_states = state.get("regions", [])
+        regions = [model.regions, *(model.regions.emplace() for _ in region_states)]
         for control_state in state.get("control", []):
-            _deserialize(model.regions.control.emplace(), control_state)
-        for region_state in state.get("regions", []):
-            region = model.regions.emplace()
+            region_index = control_state.get("region", 0)
+            region = regions[region_index] if region_index < len(regions) else model.regions
+            _deserialize(model.control.emplace(region), control_state)
+        _deserialize(model.regions, state.get("root", {}))
+        for region, region_state in zip(regions[1:], region_states):
             _deserialize(region, region_state)
-            for control_state in region_state.get("control", []):
-                _deserialize(region.control.emplace(), control_state)
 
         for result in state.get("history", []):
             item = _HistoryResult.from_dict(result)
@@ -207,7 +217,7 @@ class ModelSync:
         model.jobs.result_used.connect(self._save_later)
         model.jobs.selection_changed.connect(self._save_later)
         self._track_regions(model.regions)
-        self._track_regions(model.edit_regions)
+        self._track_control_layers(model.control)
 
     def _track_control(self, control: ControlLayer):
         self._save()
@@ -216,18 +226,16 @@ class ModelSync:
     def _track_control_layers(self, control_layers: ControlLayerList):
         control_layers.added.connect(self._track_control)
         control_layers.removed.connect(self._save_later)
-        for control in control_layers:
+        for control in control_layers.all:
             self._track_control(control)
 
     def _track_region(self, region: Region):
         region.modified.connect(self._save_later)
-        self._track_control_layers(region.control)
 
     def _track_regions(self, root_region: RootRegion):
         root_region.added.connect(self._track_region)
         root_region.removed.connect(self._save_later)
         root_region.modified.connect(self._save_later)
-        self._track_control_layers(root_region.control)
         for region in root_region:
             self._track_region(region)
 
@@ -317,6 +325,60 @@ def _deserialize(obj: QObject, data: dict[str, Any]):
         data["unblur_strength"] = 0.5
 
     return deserialize(obj, data, converter)
+
+
+def _upgrade(state: dict[str, Any]):
+    if state.get("version", 0) < 2:
+        _upgrade_to_v2(state)
+
+
+def _upgrade_to_v2(state: dict[str, Any]):
+    """Version 1 stored a separate prompt and a separate set of regions for edit mode, and
+    control layers were kept in the region they were linked to. The prompts are merged into the
+    shared regions, which have an additional "positive_edit" prompt, and all control layers are
+    collected in a single list where "region" is an index into [root, *regions].
+    """
+    if state.get("workspace") == 2:  # former live workspace, was removed
+        state["workspace"] = 0  # map to generation workspace
+
+    if "mask_source" not in state and state.pop("region_only", False):
+        state["mask_source"] = MaskSource.region.value
+
+    root: dict[str, Any] = state.get("root", {})
+    edit: dict[str, Any] = state.pop("edit", {})
+    root["positive_gen"] = root.pop("positive", root.get("positive_gen", ""))
+    root["positive_edit"] = edit.get("positive", root.get("positive_edit", ""))
+    root["negative"] = root.get("negative", "") or edit.get("negative", "")
+    state["root"] = root
+
+    regions: list[dict[str, Any]] = state.setdefault("regions", [])
+    for region in regions:
+        region["positive_gen"] = region.pop("positive", region.get("positive_gen", ""))
+
+    # control layer region indices: [generate root, edit root, *regions, *edit regions]
+    region_indices = [0, 0, *(1 + i for i in range(len(regions)))]
+    for edit_region in state.pop("edit_regions", []):
+        layer_ids = edit_region.get("layer_ids", "")
+        region = next((r for r in regions if layer_ids and r.get("layer_ids") == layer_ids), None)
+        if region is None:
+            region = edit_region
+            regions.append(region)
+        elif controls := edit_region.get("control", []):
+            region.setdefault("control", []).extend(controls)
+        region["positive_edit"] = edit_region.pop("positive", "")
+        region_indices.append(1 + next(i for i, r in enumerate(regions) if r is region))
+
+    controls = []
+    for index, region in enumerate(regions):
+        for control in region.pop("control", []):
+            controls.append({**control, "region": index + 1})
+    existing_controls = state.get("control", [])
+    for control in existing_controls:
+        index = control.get("region", 0)  # version 1 without "region" are root controls
+        control["region"] = region_indices[index] if 0 <= index < len(region_indices) else 0
+    state["control"] = controls + existing_controls
+
+    state["version"] = 2
 
 
 def _serialize_custom(custom: CustomWorkspace):
