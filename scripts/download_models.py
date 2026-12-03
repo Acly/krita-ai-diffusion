@@ -19,6 +19,7 @@ import random
 import sys
 from argparse import ArgumentParser
 from pathlib import Path
+from time import monotonic
 
 import aiohttp
 from tqdm import tqdm
@@ -87,8 +88,7 @@ def list_models(
     if flux2 or all:
         versions.append(Arch.flux2_4b)
     if illu or all:
-        versions.append(Arch.illu)
-        versions.append(Arch.illu_v)
+        versions.extend((Arch.illu, Arch.illu_v))
     if zimage or all:
         versions.append(Arch.zimage)
 
@@ -145,7 +145,22 @@ def detect_backend():
 
 
 def _progress(name: str, size: int | None, index=0):
-    return tqdm(total=size, unit="B", unit_scale=True, unit_divisor=1024, desc=name, position=index)
+    return tqdm(
+        total=size,
+        unit="B",
+        unit_scale=True,
+        unit_divisor=1024,
+        desc=name,
+        position=index,
+        disable=not sys.stderr.isatty(),
+    )
+
+
+def _log_progress(name: str, downloaded: int, total: int | None):
+    progress = f"{downloaded / (1024 * 1024):.1f} MiB"
+    if total:
+        progress += f" / {total / (1024 * 1024):.1f} MiB ({downloaded / total:.0%})"
+    print(f"{name}: {progress}", file=sys.stderr, flush=True)
 
 
 def _map_url(url: str):
@@ -159,9 +174,19 @@ async def _write_stream(resp, path: Path, name: str, index: int, offset: int):
     total = (resp.content_length + offset) if resp.content_length else None
     with open(path, mode) as fd, _progress(name, total, index) as pbar:  # noqa
         pbar.update(offset)
+        downloaded = offset
+        last_report = monotonic()
+        if pbar.disable:
+            _log_progress(name, downloaded, total)
         async for chunk, is_end in resp.content.iter_chunks():
             fd.write(chunk)
             pbar.update(len(chunk))
+            downloaded += len(chunk)
+            if pbar.disable and monotonic() - last_report >= 5:
+                _log_progress(name, downloaded, total)
+                last_report = monotonic()
+        if pbar.disable:
+            _log_progress(name, downloaded, total)
 
 
 async def download_with_retry(
@@ -183,7 +208,11 @@ async def download_with_retry(
         except Exception as e:
             print(f"Error downloading {model.name} (attempt {attempt + 1}/{retry_attempts}): {e}")
             if attempt < retry_attempts - 1:
-                delay = retry_delay if retry_delay is not None else min(2 ** (attempt + 1), 30) + random.uniform(0, 1)
+                delay = (
+                    retry_delay
+                    if retry_delay is not None
+                    else min(2 ** (attempt + 1), 30) + random.uniform(0, 1)
+                )
                 print(f"  Retrying in {delay:.1f}s...")
                 await asyncio.sleep(delay)
     if not continue_on_error:
@@ -266,13 +295,7 @@ async def download_models(
             new_tasks = []
             for t in tasks:
                 if t is not None and t.done():
-                    exc = t.exception()
-                    if exc:
-                        if not continue_on_error:
-                            for other in new_tasks:
-                                if other is not None:
-                                    other.cancel()
-                            raise exc
+                    if exc := t.exception():
                         errors.append(exc)
                     new_tasks.append(None)
                 else:
