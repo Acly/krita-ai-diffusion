@@ -780,7 +780,7 @@ def scale(
     else:
         assert mode is ScaleMode.upscale_fast
         ratio = target.pixel_count / extent.pixel_count
-        factor = max(2, min(4, math.ceil(math.sqrt(ratio))))
+        factor = math.sqrt(ratio)
         upscale_model = w.load_upscale_model(models.upscale[UpscalerName.fast_x(factor)])
         image = w.upscale_image(upscale_model, image)
         return w.scale_image(image, target)
@@ -827,11 +827,8 @@ def scale_refine_and_decode(
     model, regions = apply_attention_mask(w, model, cond, clip, extent.desired)
     model = apply_regional_ip_adapter(w, model, cond.regions, extent.desired, models)
 
-    if mode is ScaleMode.upscale_small:
-        upscaler = models.upscale[UpscalerName.fast_2x]
-    else:
-        assert mode is ScaleMode.upscale_quality
-        upscaler = models.upscale[UpscalerName.default]
+    factor = Extent.ratio(extent.desired, extent.initial)
+    upscaler = models.upscale[UpscalerName.fast_x(factor)]
 
     upscale_model = w.load_upscale_model(upscaler)
     decoded = vae_decode(w, vae, latent, tiled_vae)
@@ -1080,10 +1077,8 @@ def inpaint(
 
     if extent.refinement_scaling in [ScaleMode.upscale_small, ScaleMode.upscale_quality]:
         model = model_orig
-        if extent.refinement_scaling is ScaleMode.upscale_small:
-            upscaler = models.upscale[UpscalerName.fast_2x]
-        else:
-            upscaler = models.upscale[UpscalerName.default]
+        factor = Extent.ratio(upscale_extent.desired, initial_bounds.extent)
+        upscaler = models.upscale[UpscalerName.fast_x(factor)]
         upscale_mask = cropped_mask
         if crop_upscale_extent != target_bounds.extent:
             upscale_mask = w.scale_mask(cropped_mask, crop_upscale_extent)
@@ -1303,8 +1298,7 @@ def upscale_simple(w: ComfyWorkflow, image: Image, model: str, factor: float):
     upscale_model = w.load_upscale_model(model)
     img = w.load_image(image)
     img = w.upscale_image(upscale_model, img)
-    if not math.isclose(factor, 4.0):
-        img = w.scale_image(img, image.extent * factor)
+    img = w.scale_image(img, image.extent * factor)
     w.send_image(img)
     return w
 
