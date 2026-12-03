@@ -1,10 +1,16 @@
+import hashlib
 import itertools
 import json
 from datetime import UTC, datetime
 from pathlib import Path
+from statistics import median
+from time import perf_counter
 from typing import Any
+from uuid import uuid4
 
 import pytest
+from PIL import Image as PILImage
+from PyQt6.QtGui import QImage
 
 from ai_diffusion.backend import workflow
 from ai_diffusion.backend.api import (
@@ -34,6 +40,7 @@ from ai_diffusion.pose import Pose
 from ai_diffusion.settings import PerformanceSettings
 from ai_diffusion.style import Arch, Style
 from ai_diffusion.util import ensure
+from scripts.benchmark_report import upscale_metrics, write_upscale_report
 
 from . import config
 from .config import default_checkpoint, image_dir, reference_dir, result_dir, root_dir, test_dir
@@ -1253,6 +1260,160 @@ def run_inpaint_benchmark(
     result_name = f"benchmark_inpaint_{scenario}_{sdver.name}_{prompt_mode}_{seed}"
     run_and_save(qtapp, client, job, result_name, image, mask, output_dir=out_dir)
     return result_name, md
+
+
+async def run_upscale_benchmark(
+    client: ComfyClient, messages, image: Image, model: str, scale: int
+):
+    # Unique PNG metadata invalidates ComfyUI's image cache without changing any pixels.
+    qimage = QImage.fromData(image.to_bytes())
+    qimage.setText("benchmark-run", uuid4().hex)
+    work = workflow.prepare_upscale_simple(Image(qimage), model, scale)
+    flow = workflow.create(work, client.models)
+    upscale_node = next(n.id for n in flow if n.type == "ImageUpscaleWithModel")
+
+    start = perf_counter()
+    job_id = await client.enqueue(work)
+    async for msg in messages:
+        if msg.job_id != job_id:
+            continue
+        if msg.event is ClientEvent.error:
+            raise RuntimeError(msg.error)
+        if msg.event is ClientEvent.finished:
+            elapsed = perf_counter() - start
+            assert msg.images is not None and len(msg.images) == 1
+            result = msg.images[0]
+            break
+    else:
+        raise RuntimeError("Connection closed without receiving benchmark result")
+
+    history = (await client._get(f"history/{job_id}"))[job_id]
+    events = history["status"]["messages"]
+    cached = [
+        node for event, data in events if event == "execution_cached" for node in data["nodes"]
+    ]
+    assert str(upscale_node) not in cached, "Upscale node was cached; timing would be invalid"
+    timestamps = {event: data["timestamp"] for event, data in events}
+    server_seconds = (timestamps["execution_success"] - timestamps["execution_start"]) / 1000
+    return result, {"wall_seconds": elapsed, "server_seconds": server_seconds, "job_id": job_id}
+
+
+def test_upscale_benchmark(pytestconfig, qtapp, client):
+    if not pytestconfig.getoption("--benchmark"):
+        pytest.skip("Only runs with --benchmark")
+    if not isinstance(client, ComfyClient):
+        pytest.skip("Upscale benchmark runs local")
+
+    manifest = json.loads((root_dir / "scripts" / "upscale_benchmark.json").read_text())
+    scale, repeats = manifest["scale"], manifest["repeats"]
+    assert scale == 4 and repeats >= 1
+    models = manifest["models"]
+    missing = [m["filename"] for m in models if m["filename"] not in client.models.upscalers]
+    assert not missing, f"Download models from scripts/upscale_benchmark.json first: {missing}"
+    for model in models:
+        path = root_dir / "scripts" / "downloads" / "models" / "upscale_models" / model["filename"]
+        if path.exists():
+            assert hashlib.sha256(path.read_bytes()).hexdigest() == model["sha256"], path
+
+    queue = qtapp.run(client._get("queue"))
+    assert not queue["queue_running"] and not queue["queue_pending"], "Server must be idle"
+    output_dir = config.benchmark_dir / datetime.now(UTC).strftime("upscale-%Y%m%d-%H%M%S")
+    output_dir.mkdir(parents=True)
+    run = {
+        **manifest,
+        "kind": "upscale",
+        "created": datetime.now(UTC).isoformat(),
+        "system": qtapp.run(client._get("system_stats")),
+        "method": (
+            "Native 4x, full original references cropped at right/bottom to multiples of 4; "
+            "Pillow bicubic antialiased downsampling; lossless PNG inputs/outputs. "
+            "One untimed warmup per image/model, then three timed runs with identical pixels "
+            "and unique PNG metadata; history verifies the upscale node was not cached. "
+            "Times include the simple workflow's image decoding, upscale, PNG encoding and "
+            "(wall time only) client transfers; not isolated GPU kernel time. "
+            "Stock ComfyUI precision/tiling, no diffusion. Metrics shave 4 output pixels: "
+            "PSNR on RGB, SSIM on full-range BT.601 luma, Gaussian 11x11 sigma=1.5, "
+            "population covariance and valid windows. Report means weight images equally."
+        ),
+    }
+    (output_dir / "run.json").write_text(json.dumps(run, indent=4))
+    meta = {}
+    samples = []
+    for path in sorted((image_dir / "upscale").iterdir()):
+        if path.suffix.lower() not in {".png", ".jpg", ".jpeg", ".webp"}:
+            continue
+        with PILImage.open(path) as original:
+            reference = original.convert("RGB")
+        width, height = reference.size
+        reference = reference.crop((0, 0, width // scale * scale, height // scale * scale))
+        reference.save(output_dir / f"{path.stem}_reference.png")
+        low_res = reference.resize(
+            (reference.width // scale, reference.height // scale), PILImage.Resampling.BICUBIC
+        )
+        low_res.save(output_dir / f"{path.stem}_input.png")
+        lanczos = low_res.resize(reference.size, PILImage.Resampling.LANCZOS)
+        result_name = f"benchmark_upscale_{path.stem}_lanczos"
+        lanczos.save(output_dir / f"{result_name}_local.png")
+        info = {
+            "kind": "upscale",
+            "scenario": path.stem,
+            "category": path.stem.split("-")[0],
+            "image": path.name,
+            "reference": f"{path.stem}_reference.png",
+            "input": f"{path.stem}_input.png",
+            "input_size": list(low_res.size),
+            "reference_size": list(reference.size),
+            "original_size": [width, height],
+            "scale": scale,
+        }
+        meta[result_name] = {
+            **info,
+            "model": "lanczos",
+            "name": "Lanczos (interpolation)",
+            "timings": [],
+            **upscale_metrics(reference, lanczos, border=scale),
+        }
+        samples.append((path.stem, info, Image.load(output_dir / info["input"])))
+    assert samples, "No benchmark images found"
+    (output_dir / "meta.json").write_text(json.dumps(meta, indent=4))
+    print(f"\nUpscale benchmark: {output_dir}", flush=True)
+
+    messages = client.listen()
+    qtapp.run(anext(messages))
+    for model in models:
+        for scenario, info, image in samples:
+            print(f"- {model['id']} | {scenario}", flush=True)
+            result, warmup = qtapp.run(
+                run_upscale_benchmark(client, messages, image, model["filename"], scale)
+            )
+            timings = []
+            for _ in range(repeats):
+                result, timing = qtapp.run(
+                    run_upscale_benchmark(client, messages, image, model["filename"], scale)
+                )
+                assert result.extent == Extent(*info["reference_size"])
+                timings.append(timing)
+            result_name = f"benchmark_upscale_{scenario}_{model['id']}"
+            result.save(output_dir / f"{result_name}_local.png")
+            with PILImage.open(output_dir / info["reference"]) as reference:
+                metrics = upscale_metrics(reference, result.to_pil(), border=scale)
+            meta[result_name] = {
+                **info,
+                "model": model["id"],
+                "name": model["name"],
+                "filename": model["filename"],
+                "warmup": warmup,
+                "timings": timings,
+                **metrics,
+            }
+            (output_dir / "meta.json").write_text(json.dumps(meta, indent=4))
+            print(
+                f"  {median(t['wall_seconds'] for t in timings):.3f}s | "
+                f"{metrics['psnr_rgb']:.2f} dB | SSIM {metrics['ssim_y']:.4f}",
+                flush=True,
+            )
+    qtapp.run(messages.aclose())
+    write_upscale_report(output_dir)
 
 
 def test_inpaint_benchmark(pytestconfig, qtapp, client):
