@@ -9,6 +9,7 @@ Usage:
 import argparse
 import hashlib
 import sys
+import traceback
 import typing
 from pathlib import Path
 
@@ -162,7 +163,7 @@ def upload_images() -> None:
 
         # Check if this file already exists in manifest with same SHA256
         if rel_path in manifest:
-            _, manifest_sha256 = manifest[rel_path]
+            manifest_sha256 = manifest[rel_path]
             if sha256 == manifest_sha256:
                 print(f"✓ {rel_path} (already up-to-date)")
                 skip_count += 1
@@ -215,6 +216,7 @@ def main() -> None:
             upload_images()
     except Exception as e:
         print(f"Error: {e}", file=sys.stderr)
+        traceback.print_exc()
         sys.exit(1)
 
 

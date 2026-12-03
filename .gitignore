@@ -18,6 +18,7 @@ tests/server
 tests/results
 tests/benchmark
 tests/images/inpaint
+tests/images/upscale
 krita_ai_diffusion*.zip
 TODO.md
 .idea

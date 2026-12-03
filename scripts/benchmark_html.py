@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """
-Generate an HTML visualization of inpaint benchmark results.
+Generate an HTML visualization of inpaint or upscale benchmark results.
 
 Usage:
     python benchmark_html.py tests/benchmark/20260122-1124 [tests/benchmark/20260122-1200] [...]
 
-This script creates a visual comparison of inpaint benchmark runs by generating
-an HTML page with side-by-side comparisons of input images and benchmark results.
+Benchmark directories with run.json use the upscale viewer, including fidelity
+metrics and synchronized 1:1 crops. Other directories use the inpaint viewer.
 """
 
 import argparse
@@ -17,6 +17,11 @@ from collections import defaultdict
 from pathlib import Path
 
 from PIL import Image
+
+if __package__:
+    from .benchmark_report import generate_upscale_html
+else:
+    from benchmark_report import generate_upscale_html
 
 
 def load_input_image(image_name: str, images_dir: Path) -> tuple[Image.Image, Image.Image] | None:
@@ -149,6 +154,11 @@ def generate_html(
     benchmark_dirs: list[Path], output_path: Path | None = None, images_dir: Path | None = None
 ) -> str:
     """Generate HTML page for benchmark visualization."""
+    upscale_runs = [(folder / "run.json").exists() for folder in benchmark_dirs]
+    if any(upscale_runs):
+        if not all(upscale_runs):
+            raise ValueError("Cannot mix upscale and inpaint benchmark directories")
+        return generate_upscale_html(benchmark_dirs, output_path)
     if images_dir is None:
         images_dir = Path(__file__).parent.parent / "tests" / "images" / "inpaint"
 
@@ -677,7 +687,7 @@ def generate_html(
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Generate HTML visualization of inpaint benchmark results",
+        description="Generate HTML visualization of inpaint or upscale benchmark results",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Example usage:
