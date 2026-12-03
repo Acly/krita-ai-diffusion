@@ -1,7 +1,7 @@
 """Generate benchmark reports.
 
 Upscale: python scripts/benchmark_report.py tests/benchmark/upscale-<timestamp>
-Run with: pytest tests/test_workflow.py -k upscale_benchmark --benchmark -s
+Run with: pytest tests/test_workflow_benchmark.py -k upscale_benchmark --benchmark -s
 Checkpoint URLs and hashes are in scripts/upscale_benchmark.json.
 """
 
@@ -174,9 +174,9 @@ def write_upscale_report(folder: Path):
         ),
         "",
         "```sh",
-        f"pytest tests/test_workflow.py -k upscale_benchmark --benchmark -s --upscale-manifest {manifest}",
+        f"pytest tests/test_workflow_benchmark.py -k upscale_benchmark --benchmark -s --upscale-manifest {manifest}",
         "# Continue this folder after an interrupted run:",
-        f"pytest tests/test_workflow.py -k upscale_benchmark --benchmark -s --upscale-manifest {manifest} --upscale-resume {folder.as_posix()}",
+        f"pytest tests/test_workflow_benchmark.py -k upscale_benchmark --benchmark -s --upscale-manifest {manifest} --upscale-resume {folder.as_posix()}",
         f"python scripts/benchmark_report.py {folder.as_posix()}",
         "# The existing HTML entrypoint also accepts one or more upscale result folders:",
         f"python scripts/benchmark_html.py {folder.as_posix()} -o comparison.html",
