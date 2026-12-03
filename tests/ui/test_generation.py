@@ -267,6 +267,7 @@ async def test_generate_button_label(workflows_dir: Path):
         assert isinstance(panel, ControlAdvancedPanel)
 
         region = model.regions.create_region(group=False)
+        assert region is not None
         assert panel.link_button.isEnabled()
         assert f"Click to link to {region.name}" in panel.link_button.toolTip()
         panel.link_button.click()

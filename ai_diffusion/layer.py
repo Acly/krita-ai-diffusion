@@ -11,7 +11,6 @@ from PyQt6.QtGui import QImage
 from . import eventloop
 from .image import BlendMode, Bounds, Extent, Image, ImageCollection
 from .util import acquire_elements, ensure, maybe
-from .util import client_logger as log
 
 
 class LayerType(Enum):
@@ -335,7 +334,6 @@ class Layer(QObject):
         new_parent = maybe(krita.Node.uniqueId, self._node.parentNode())
         if self._parent != new_parent:
             self._parent = new_parent
-            self._manager.parent_changed.emit(self)
             changed = True
 
         return changed
@@ -356,7 +354,7 @@ class RestoreActiveLayer:
         self._observer = layers
 
     def __enter__(self):
-        self.previous = self._observer.active
+        self.previous = self._observer.get_active()
         self.target = self.previous
         return self
 
@@ -391,14 +389,15 @@ class LayerManager(QObject):
         self._doc = doc
         self._layers: dict[QUuid, Layer] = {}
         self._active_id = QUuid()
-        self._last_active: Layer | None = None
+        self._active_node: Layer | None = None
         self._timer: QTimer
         self._is_updating = False
 
         if doc is not None:
             root = doc.rootNode()
-            self._layers = {root.uniqueId(): Layer(self, root)}
-            self._active_id = doc.activeNode().uniqueId()
+            self._active_node = Layer(self, root)
+            self._active_id = root.uniqueId()
+            self._layers = {self._active_id: self._active_node}
             self.update()
             self._timer = QTimer(self)
             self._timer.setInterval(500)
@@ -413,28 +412,30 @@ class LayerManager(QObject):
         finally:
             self._is_updating = False
 
-    def update(self):
+    def update(self) -> Layer | None:
         if self._doc is None:
-            return
+            return None
         if self._is_updating:
-            return
+            return None  # Don't refresh recursively while reconciling or notifying subscribers
         with self._update_guard():
-            root_node = self._doc.rootNode()
-            if root_node is None:
-                return  # Document has been closed
-
             active = self._doc.activeNode()  # may also handle pending Qt events!
-            if active is None:
-                return
+            root_node = self._doc.rootNode()
+            if root_node is None or active is None:
+                return None  # Document has been closed or has no active node
 
             removals = set(self._layers.keys())
             changes = False
+            parent_changes: list[Layer] = []
+            removed: list[Layer] = []
             for n in traverse_layers(root_node):
                 id = n.uniqueId()
                 if id in self._layers:
                     removals.remove(id)
                     layer = self._layers[id]
+                    parent = layer._parent
                     changes = layer.poll() or changes
+                    if parent != layer._parent:
+                        parent_changes.append(layer)
                 else:
                     self._layers[id] = Layer(self, n)
                     changes = True
@@ -442,16 +443,24 @@ class LayerManager(QObject):
             removals.discard(root_node.uniqueId())
             for id in removals:
                 if self._layers[id].is_confirmed:
-                    self.removed.emit(self._layers[id])
-                    del self._layers[id]
+                    removed.append(self._layers.pop(id))
 
             active_id = active.uniqueId()
-            if active_id != self._active_id and active_id in self._layers:
+            active_layer = self._layers.get(active_id)
+            active_changed = active_layer is not None and active_id != self._active_id
+            if active_layer is not None:
                 self._active_id = active_id
-                self.active_changed.emit()
+                self._active_node = active_layer
 
+            for layer in parent_changes:
+                self.parent_changed.emit(layer)
+            for layer in removed:
+                self.removed.emit(layer)
+            if active_changed:
+                self.active_changed.emit()
             if removals or changes:
                 self.changed.emit()
+            return active_layer
 
     def wrap(self, node: krita.Node) -> Layer:
         layer = self.find(node.uniqueId())
@@ -477,21 +486,12 @@ class LayerManager(QObject):
 
     @property
     def active(self):
-        try:
-            assert self._doc is not None
-            layer = self.find(self._doc.activeNode().uniqueId())
-            if layer is None:
-                layer = self.updated()._layers.get(self._active_id)
-            if layer is None:
-                # Active layer is not in the layer tree yet, can happen immediately after creating
-                # a new layer or merging existing layers.
-                layer = self._last_active
-            else:
-                self._last_active = layer
-            return ensure(layer, "Active layer not found in layer tree (no fallback)")
-        except Exception as e:
-            log.error(f"Error getting active layer: {e!s}")
-            return self.root
+        assert self._active_node is not None, "No document"
+        return self._active_node
+
+    def get_active(self) -> Layer | None:
+        # Refresh explicitly: unlike active, this may process pending Qt events.
+        return self.update()
 
     @active.setter
     def active(self, layer: Layer):

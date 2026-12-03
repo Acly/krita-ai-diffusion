@@ -368,10 +368,7 @@ class PoseLayers:
         doc = KritaDocument.active_instance()
         if not doc or not doc.is_valid:
             return
-        try:
-            layer = doc.layers.active
-        except Exception:
-            return
+        layer = doc.layers.get_active()
         if not layer or layer.type is not LayerType.vector:
             return
 
