@@ -13,7 +13,7 @@ When you open a new issue, please attach the log files. Other useful information
 ## Translations (Localization)
 
 You can create or improve a translation for the plugin interface into your language.
-Language files are stored in the `ai_diffusion/langauge` folder. Each translation has its own
+Language files are stored in the `ai_diffusion/language` folder. Each translation has its own
 file, typically named using a language code (eg. `en.json` for English).
 If no file for your language exists, you can use the `new_language.json.template` file and
 rename it. It will show up in the plugin's language settings after a restart.
