@@ -153,37 +153,56 @@ def write_upscale_report(folder: Path):
             "JPEG/WebP source artifacts remain in the references; this is not a pristine SR dataset."
         ),
     ]
+    if resumes := run.get("resumes"):
+        lines.extend((
+            "",
+            "Run resumed after interruption at " + ", ".join(r["created"] for r in resumes) + ". "
+            "Completed image/model results were preserved; incomplete cases were rerun with a fresh warmup.",
+        ))
     for category in sorted({i["category"] for i in meta.values()}):
         subset = {k: v for k, v in meta.items() if v["category"] == category}
         lines.extend(("", f"## {category.title()}", "", _summary_markdown(upscale_summary(subset))))
+    manifest = run.get("manifest", "scripts/upscale_benchmark.json")
     lines.extend((
         "",
         "## Reproduce",
         "",
         (
-            "Activate `.venv`, download the checkpoints listed in `scripts/upscale_benchmark.json` "
-            "into a ComfyUI `upscale_models` search path, and start ComfyUI on localhost:8188. "
-            "The manifest specifies the scale and timed repeat count. No custom SR nodes are used."
+            f"Activate `.venv`, download the checkpoints listed in `{manifest}` "
+            "into a ComfyUI `upscale_models` search path, install any node packs listed below, "
+            "and start ComfyUI on localhost:8188. The manifest specifies settings and timed repeats."
         ),
         "",
         "```sh",
-        "pytest tests/test_workflow.py -k upscale_benchmark --benchmark -s",
+        f"pytest tests/test_workflow.py -k upscale_benchmark --benchmark -s --upscale-manifest {manifest}",
+        "# Continue this folder after an interrupted run:",
+        f"pytest tests/test_workflow.py -k upscale_benchmark --benchmark -s --upscale-manifest {manifest} --upscale-resume {folder.as_posix()}",
         f"python scripts/benchmark_report.py {folder.as_posix()}",
         "# The existing HTML entrypoint also accepts one or more upscale result folders:",
         f"python scripts/benchmark_html.py {folder.as_posix()} -o comparison.html",
         "```",
         "",
-        "## Checkpoints",
+        "## Models and settings",
         "",
     ))
     for model in run["models"]:
-        lines.extend((
-            f"### {model['name']}",
-            f"- File: `{model['filename']}`",
-            f"- SHA256: `{model['sha256']}`",
-            f"- Source: {model['source']}",
-            f"- Training: {model['training']}",
-        ))
+        lines.append(f"### {model['name']}")
+        if node_type := model.get("node_type"):
+            lines.extend((
+                f"- Node: `{node_type}`",
+                f"- Inputs: `{json.dumps(model['node_inputs'])}`",
+                f"- Mode: {model['training']}",
+            ))
+        else:
+            lines.extend((
+                f"- File: `{model['filename']}`",
+                f"- SHA256: `{model['sha256']}`",
+                f"- Training: {model['training']}",
+            ))
+        lines.append(f"- Source: {model['source']}")
+        for key in ["source_revision", "runtime"]:
+            if value := model.get(key):
+                lines.append(f"- {key}: `{value}`")
         if url := model.get("url"):
             lines.append(f"- Download: {url}")
     (folder / "results.md").write_text("\n".join(lines) + "\n")
@@ -286,7 +305,8 @@ article {flex:1; min-width:320px} .overview {width:100%; height:280px; object-fi
 const left = document.getElementById('left'), right = document.getElementById('right');
 const keys = Object.keys(labels);
 left.value = keys.find(k => k.endsWith('-omnisr')) || keys[0];
-right.value = keys.find(k => k.endsWith('-plksr')) || keys[1] || keys[0];
+right.value = keys.find(k => k.endsWith('-vsr-highbitrate-ultra')) ||
+    keys.find(k => k.endsWith('-plksr')) || keys.find(k => k !== left.value) || keys[0];
 function update(section) {
     const info = scenarios[section.dataset.scenario];
     const x = Math.round(Math.max(0, info.width - 320) * section.querySelector('.x').value);

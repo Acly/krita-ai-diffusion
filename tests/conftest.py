@@ -38,6 +38,8 @@ def pytest_addoption(parser):
     parser.addoption("--cloud", action="store_true")
     parser.addoption("--ci", action="store_true")
     parser.addoption("--benchmark", action="store_true")
+    parser.addoption("--upscale-manifest", default="scripts/upscale_benchmark.json")
+    parser.addoption("--upscale-resume", help="Continue an interrupted upscale benchmark folder")
 
 
 def pytest_collection_modifyitems(session, config, items: list[pytest.Item]):
