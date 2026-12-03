@@ -41,6 +41,13 @@
         "minimum_steps": 3,
         "cfg": 4.0
     },
+    "ER SDE Simple": {
+        "sampler": "er_sde",
+        "scheduler": "simple",
+        "steps": 25,
+        "minimum_steps": 4,
+        "cfg": 2.5
+    },
     "Turbo/Lightning Merge - DPM++ SDE": {
         "sampler": "dpmpp_sde_gpu",
         "scheduler": "karras",

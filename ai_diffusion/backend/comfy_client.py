@@ -744,22 +744,10 @@ def find_model(model_list: Sequence[str], id: ResourceId):
 
 
 def _find_text_encoder_models(model_list: Sequence[str]):
-    kind = ResourceKind.text_encoder
-    tes = [
-        "clip_l",
-        "clip_g",
-        "t5",
-        "qwen",
-        "qwen_3_06b",
-        "qwen_3_4b",
-        "qwen_3_8b",
-        "qwen_3vl_4b",
-        "qwen_3vl_8b",
-        "ministral",
-    ]
-    return {
-        resource_id(kind, Arch.all, te): _find_model(model_list, kind, Arch.all, te) for te in tes
-    }
+    text_encoders = (
+        ResourceId.parse(r) for r in resources.search_paths if r.startswith("text_encoder-")
+    )
+    return {id.string: find_model(model_list, id) for id in text_encoders}
 
 
 def _find_control_models(model_list: Sequence[str]):
