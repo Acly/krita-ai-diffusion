@@ -808,13 +808,13 @@ def _find_style_models(model_list: Sequence[str]):
 
 def _find_upscalers(model_list: Sequence[str]):
     kind = ResourceKind.upscaler
-    models = {
-        resource_id(kind, Arch.all, name): _find_model(model_list, kind, Arch.all, name)
-        for name in UpscalerName
-    }
-    default_id = resource_id(kind, Arch.all, UpscalerName.default)
-    if models[default_id] is None and len(model_list) > 0:
-        models[default_id] = models[resource_id(kind, Arch.all, UpscalerName.fast_4x)]
+    models = {}
+    for name in UpscalerName:
+        preferred = UpscalerName.fast_2x if name is UpscalerName.default else name
+        candidates = [m for m in model_list if preferred.value.lower() in m.lower()]
+        models[resource_id(kind, Arch.all, name)] = _find_model(
+            candidates or model_list, kind, Arch.all, name
+        )
     return models
 
 

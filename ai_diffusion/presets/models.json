@@ -19,37 +19,27 @@
       ]
     },
     {
-      "id": "upscaler-default-all",
-      "name": "NMKD Superscale",
+      "id": [
+        "upscaler-default-all",
+        "upscaler-fast_2x-all"
+      ],
+      "name": "RealPLKSR LayerNorm DF2K 2x",
       "files": [
         {
-          "path": "models/upscale_models/4x_NMKD-Superscale-SP_178000_G.pth",
-          "url": "https://huggingface.co/gemasai/4x_NMKD-Superscale-SP_178000_G/resolve/main/4x_NMKD-Superscale-SP_178000_G.pth",
-          "sha256": "1d1b0078fe71446e0469d8d4df59e96baa80d83cda600d68237d655830821bcc"
+          "path": "models/upscale_models/2x_DF2K_Redux_RealPLKSRLayerNorm_450k_fp16.safetensors",
+          "url": "https://huggingface.co/Acly/PLKSR/resolve/main/2x_DF2K_Redux_RealPLKSRLayerNorm_450k_fp16.safetensors",
+          "sha256": "0545ce2d2a3f3d2d9586e8971825c90722a419e01a831ef78d087d2f749aa02e"
         }
       ]
     },
     {
       "id": "upscaler-fast_4x-all",
-      "name": "OmniSR Superscale",
+      "name": "RealPLKSR LayerNorm DF2K 4x",
       "files": [
         {
-          "id": "upscaler-fast_2x-all",
-          "path": "models/upscale_models/OmniSR_X2_DIV2K.safetensors",
-          "url": "https://huggingface.co/Acly/Omni-SR/resolve/main/OmniSR_X2_DIV2K.safetensors",
-          "sha256": "79408fc23203bf161faa957c4a602cc40521ed2235a72d976bd9d375e6644611"
-        },
-        {
-          "id": "upscaler-fast_3x-all",
-          "path": "models/upscale_models/OmniSR_X3_DIV2K.safetensors",
-          "url": "https://huggingface.co/Acly/Omni-SR/resolve/main/OmniSR_X3_DIV2K.safetensors",
-          "sha256": "4fb0b68fc314f798d2ddcf1f3d2253045ba3d959d8b9ae270c5a99b9f862ee12"
-        },
-        {
-          "id": "upscaler-fast_4x-all",
-          "path": "models/upscale_models/OmniSR_X4_DIV2K.safetensors",
-          "url": "https://huggingface.co/Acly/Omni-SR/resolve/main/OmniSR_X4_DIV2K.safetensors",
-          "sha256": "dff25e4ed392cb5cbe534d920e292063a0555df9281c54c5ec321490a2a59832"
+          "path": "models/upscale_models/4x_DF2K_Redux_RealPLKSRLayerNorm_50k_fp16.safetensors",
+          "url": "https://huggingface.co/Acly/PLKSR/resolve/main/4x_DF2K_Redux_RealPLKSRLayerNorm_50k_fp16.safetensors",
+          "sha256": "0ae3482880fa0116dc1c0b4b266878d5bcc27399ca8e0b9977062e2b981b79f4"
         }
       ]
     },

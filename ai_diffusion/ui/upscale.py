@@ -249,9 +249,12 @@ class UpscaleWidget(QWidget):
         if client := root.connection.client_if_connected:
             with SignalBlocker(self.model_select):
                 self.model_select.clear()
-                for file in sorted(client.models.upscalers, key=_upscaler_order):
-                    if file == UpscalerName.default.value:
-                        name = f"Default ({file.removesuffix('.pth')})"
+                default = client.models.default_upscaler
+                for file in sorted(
+                    client.models.upscalers, key=lambda f: (f != default, _upscaler_order(f))
+                ):
+                    if file == default:
+                        name = f"Default ({file.rsplit('.', 1)[0]})"
                         self.model_select.addItem(name, file)
                     elif file == UpscalerName.fast_4x.value:
                         name = f"Fast ({file.removesuffix('.safetensors')})"
@@ -262,8 +265,6 @@ class UpscaleWidget(QWidget):
                     elif file == UpscalerName.sharp.value:
                         name = f"Sharp ({file.removesuffix('.pth')})"
                         self.model_select.addItem(name, file)
-                    elif file in [UpscalerName.fast_2x.value, UpscalerName.fast_3x.value]:
-                        pass
                     else:
                         self.model_select.addItem(file, file)
                 selected = self.model_select.findData(self.model.upscale.upscaler)
@@ -330,7 +331,7 @@ class UpscaleWidget(QWidget):
 
 def _upscaler_order(filename: str):
     return {
-        UpscalerName.default.value: 0,
+        UpscalerName.fast_2x.value: 0,
         UpscalerName.fast_4x.value: 1,
         UpscalerName.quality.value: 2,
         UpscalerName.sharp.value: 3,
