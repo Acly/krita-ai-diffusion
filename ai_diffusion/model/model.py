@@ -234,6 +234,8 @@ class DocumentModel(QObject, ObservableProperties):
 
     def _generate(self, queue_mode: QueueMode):
         """Enqueue image generation for the current setup."""
+        if self.layers.get_active() is None:
+            return
         ok, msg = self._doc.check_color_mode()
         if not ok and msg:
             self.report_error(msg)
@@ -805,20 +807,22 @@ class DocumentModel(QObject, ObservableProperties):
         region_behavior=ApplyRegionBehavior.layer_group,
         prefix="",
     ):
+        if (active := self.layers.get_active()) is None:
+            return
         if params.resize_canvas and self.document.extent != image.extent:
             self.document.resize_canvas(*image.extent)
 
         bounds = Bounds(*params.bounds.offset, *image.extent)
         if len(params.regions) == 0 or region_behavior is ApplyRegionBehavior.none:
             if behavior is ApplyBehavior.replace:
-                self.layers.update_layer_image(self.layers.active, image, bounds)
+                self.layers.update_layer_image(active, image, bounds)
             else:
                 name = f"{prefix}{trim_text(params.name, 200)} ({params.seed})"
-                pos = self.layers.active if behavior is ApplyBehavior.layer_active else None
+                pos = active if behavior is ApplyBehavior.layer_active else None
                 self.layers.create(name, image, bounds, above=pos)
         else:  # apply to regions
             with RestoreActiveLayer(self.layers) as restore:
-                active_id = Region.link_target(self.layers.active).id_string
+                active_id = Region.link_target(active).id_string
                 for job_region in params.regions:
                     result = self.create_result_layer(
                         image, params, job_region, region_behavior, prefix
@@ -927,7 +931,8 @@ class DocumentModel(QObject, ObservableProperties):
             self.document.import_animation(frames, self.document.playback_time_range[0])
 
         async def _set_layer_name():
-            self.layers.active.name = f"[Animation] {trim_text(job.params.name, 200)}"
+            if layer := self.layers.get_active():
+                layer.name = f"[Animation] {trim_text(job.params.name, 200)}"
 
         eventloop.run(_set_layer_name())
 
@@ -1348,9 +1353,11 @@ class LiveWorkspace(QObject, ObservableProperties):
 
     def apply_result(self, layer_only=False):
         assert self.result is not None and self._result_params is not None
+        if (active_layer := self.model.layers.get_active()) is None:
+            return
         params = copy(self._result_params)
         if layer_only and len(self._result_params.regions) > 0:
-            active = Region.link_target(self.model.layers.active).id_string
+            active = Region.link_target(active_layer).id_string
             if region := next((r for r in params.regions if r.layer_id == active), None):
                 params.regions = [region]
 
@@ -1466,7 +1473,9 @@ class AnimationWorkspace(QObject, ObservableProperties):
         m = self._model
         doc = m.document
         requires_image = m.strength < 1.0 or m.is_editing
-        if requires_image and not m.layers.active.is_animated:
+        if (active := m.layers.get_active()) is None:
+            return
+        if requires_image and not active.is_animated:
             m.report_error(_("The active layer does not contain an animation."))
             return
 
@@ -1485,7 +1494,8 @@ class AnimationWorkspace(QObject, ObservableProperties):
     async def _generate_batch(self):
         m = self._model
         doc = m.document
-        layer = m.layers.active
+        if (layer := m.layers.get_active()) is None:
+            return
         start_frame, end_frame = doc.playback_time_range
         extent = doc.extent
         bounds = Bounds(0, 0, *extent)
@@ -1543,8 +1553,9 @@ class AnimationWorkspace(QObject, ObservableProperties):
 
     async def _update_layer_name(self, name: str):
         doc = self._model.document
-        doc.layers.active.name = name
-        self.target_layer = doc.layers.active.id
+        if layer := doc.layers.get_active():
+            layer.name = name
+            self.target_layer = layer.id
 
     def _update_target_image(self):
         if self.batch_mode:

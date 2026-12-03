@@ -100,11 +100,20 @@ def test_layer_removal_and_active_change_together():
     active_changed = track(mgr.active_changed)
     changed = track(mgr.changed)
 
+    snapshots = []
+
+    def observe(*_):
+        snapshots.append((mgr.active.node, mgr._active_id, mgr.find(second_node.uniqueId())))
+
+    mgr.removed.connect(observe)
+    mgr.active_changed.connect(observe)
+    mgr.changed.connect(observe)
     bg_node = root.childNodes()[0]
     second_node.remove()
     doc.setActiveNode(bg_node)
     mgr.update()
 
+    assert snapshots == [(bg_node, bg_node.uniqueId(), None)] * 3
     assert len(removed) == 1
     assert removed[0][0]._node is second_node
     assert len(active_changed) == 1
@@ -124,11 +133,17 @@ def test_layer_moved_to_different_parent():
 
     parent_changed = track(mgr.parent_changed)
     changed = track(mgr.changed)
+    snapshots = []
+    mgr.parent_changed.connect(
+        lambda layer: snapshots.append((layer.parent_layer, mgr.active.node, mgr._active_id))
+    )
 
     root.removeChildNode(bg_node)
     group_node.addChildNode(bg_node, None)
+    doc.setActiveNode(group_node)
     mgr.update()
 
+    assert snapshots == [(mgr.find(group_node.uniqueId()), group_node, group_node.uniqueId())]
     assert len(parent_changed) == 1
     assert parent_changed[0][0] is bg_layer
     assert len(changed) == 1
@@ -160,13 +175,22 @@ def test_layer_name_changed():
 def test_document_closed():
     """Once the document reference is cleared, update() becomes a no-op and
     the manager reports as falsy."""
-    mgr, _doc = make_manager()
+    mgr, doc = make_manager()
+    active = mgr.active
 
     removed = track(mgr.removed)
     active_changed = track(mgr.active_changed)
     changed = track(mgr.changed)
 
+    doc._active_node = None  # type: ignore[assignment]
+    doc._root = None  # type: ignore[assignment]
+    assert mgr.active is active
+    assert mgr.get_active() is None
+    assert mgr.active is active
+    assert mgr._active_id == active.id
+
     mgr._doc = None
+    assert mgr.get_active() is None
     mgr.update()
 
     assert len(removed) == 0
@@ -201,9 +225,7 @@ def test_active_already_observed():
 
 
 def test_active_in_tree_but_manager_stale():
-    """Update path: active node exists in the document hierarchy but the manager
-    hasn't polled since it was added.  Accessing .active triggers a forced update
-    that discovers the node and returns it."""
+    """The cached active layer stays unchanged until an explicit refresh."""
     mgr, doc = make_manager()
     root = doc.rootNode()
 
@@ -212,29 +234,29 @@ def test_active_in_tree_but_manager_stale():
     root.addChildNode(second_node, None)
     doc.setActiveNode(second_node)
 
-    # Manager is stale: second_node is not yet in _layers.
     assert mgr.find(second_node.uniqueId()) is None
+    assert mgr.active.node is root.childNodes()[0]
+    active_changed = track(mgr.active_changed)
 
-    layer = mgr.active
+    layer = mgr.get_active()
 
-    # .active must have run an internal update to discover the node.
-    assert layer._node is second_node
-    assert mgr.find(second_node.uniqueId()) is not None
+    assert layer is not None and layer.node is second_node
+    assert mgr.active is layer
+    assert mgr.find(second_node.uniqueId()) is layer
+    assert len(active_changed) == 1
 
 
-def test_active_not_in_tree_falls_back_to_last_active():
-    """Fallback path: the node Krita reports as active is not part of the document
-    hierarchy at all (e.g. immediately after a merge/create operation).  .active
-    must return the most recently observed active layer instead."""
+def test_active_not_in_tree_keeps_cached_active():
+    """An unobserved active node must not replace the committed active layer."""
     mgr, doc = make_manager()
     root = doc.rootNode()
 
-    # Establish a known active layer so _last_active is set.
+    # Establish a known active layer.
     second_node = doc.createNode("Layer 2", "paintlayer")
     root.addChildNode(second_node, None)
     mgr.update()
     doc.setActiveNode(second_node)
-    mgr.update()  # _last_active = second layer, _active_id = second_node.id
+    mgr.update()
 
     # Confirm second_node is the current active.
     assert mgr.active._node is second_node
@@ -248,11 +270,8 @@ def test_active_not_in_tree_falls_back_to_last_active():
     orphan_node = doc.createNode("Orphan", "paintlayer")  # not added to any parent
     doc.setActiveNode(orphan_node)
 
-    # find() misses orphan, updated()._layers.get(_active_id) also misses the
-    # removed second_node → property falls back to _last_active.
-    layer = mgr.active
-
-    assert layer._node is second_node
+    assert mgr.get_active() is None
+    assert mgr.active.node is second_node
 
 
 # ---------------------------------------------------------------------------

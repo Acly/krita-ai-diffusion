@@ -665,12 +665,12 @@ class ControlWidget(QWidget):
 
     def show_layer_menu(self, pos: QPoint):
         menu = QMenu(self)
-        active = root.active_model.layers.active
-        active_action = QAction(_("Active layer"), menu)
-        active_action.setEnabled(active.type.is_image)
-        active_action.triggered.connect(partial(self._set_layer, active.id))
-        menu.addAction(active_action)
-        menu.addSeparator()
+        if active := root.active_model.layers.get_active():
+            active_action = QAction(_("Active layer"), menu)
+            active_action.setEnabled(active.type.is_image)
+            active_action.triggered.connect(partial(self._set_layer, active.id))
+            menu.addAction(active_action)
+            menu.addSeparator()
         for layer in reversed(root.active_model.layers.images):
             action = QAction(layer.name, menu)
             action.setCheckable(True)

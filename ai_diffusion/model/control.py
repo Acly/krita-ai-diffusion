@@ -355,7 +355,9 @@ class ControlLayerList(QObject):
         return not self._model.is_editing or control.mode.is_ip_adapter
 
     def add(self, region: Region | RootRegion | None = None):
-        layer = self._model.layers.active
+        layer = self._model.layers.get_active()
+        if layer is None:
+            return
         if layer.type.is_filter and layer.parent_layer and not layer.parent_layer.is_root:
             layer = layer.parent_layer
         if not layer.type.is_image:
