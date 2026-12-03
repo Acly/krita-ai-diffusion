@@ -677,11 +677,13 @@ class ComfyWorkflow:
         """ReferenceMultiLatent: encodes reference images (image0 = <ref_image_0>) and appends
         their latents to positive and negative conditioning - the official Flux 3 edit recipe."""
         assert 1 <= len(images) <= 10, "Expected 1 to 10 reference images"
+        # DynamicCombo widget inputs are passed as separate "name" and "name.sub" entries
         args: dict[str, Any] = {
             "positive": positive,
             "negative": negative,
             "vae": vae,
-            "resolution": ["resize", {"megapixels": megapixels}],
+            "resolution": "resize",
+            "resolution.megapixels": megapixels,
         }
         for i, image in enumerate(images):
             args[f"images.image{i}"] = image

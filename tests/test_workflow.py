@@ -316,7 +316,8 @@ def test_flux3_klein_workflow():
     texts = [n["inputs"]["text"] for n in w.root.values() if n["class_type"] == "CLIPTextEncode"]
     assert texts == ["a fox", "bad"]
     assert loaders["ReferenceMultiLatent"]["images.image0"] == [str(image.node), image.output]
-    assert loaders["ReferenceMultiLatent"]["resolution"] == ["resize", {"megapixels": 1.0}]
+    assert loaders["ReferenceMultiLatent"]["resolution"] == "resize"
+    assert loaders["ReferenceMultiLatent"]["resolution.megapixels"] == pytest.approx(1.0)
     assert "ReferenceLatent" not in loaders
     assert "TextEncodeQwenImage21" not in loaders
     assert latent is None
