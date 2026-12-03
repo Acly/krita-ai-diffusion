@@ -1263,22 +1263,43 @@ def run_inpaint_benchmark(
 
 
 async def run_upscale_benchmark(
-    client: ComfyClient, messages, image: Image, model: str, scale: int
+    client: ComfyClient, messages, image: Image, model: dict[str, Any], scale: int
 ):
     # Unique PNG metadata invalidates ComfyUI's image cache without changing any pixels.
     qimage = QImage.fromData(image.to_bytes())
     qimage.setText("benchmark-run", uuid4().hex)
-    work = workflow.prepare_upscale_simple(Image(qimage), model, scale)
+    if node_type := model.get("node_type"):
+        graph = ComfyWorkflow()
+        canvas = graph.add("ETN_KritaCanvas", 1)
+        upscaled = graph.add(node_type, 1, images=canvas, **model["node_inputs"])
+        graph.send_image(upscaled)
+        work = WorkflowInput(
+            WorkflowKind.custom,
+            images=ImageInput.from_extent(image.extent),
+            sampling=SamplingInput("custom", "custom", 1, 1, seed=0),
+            inpaint=InpaintParams(InpaintMode.fill, Bounds.from_extent(image.extent)),
+            custom_workflow=CustomWorkflowInput(graph.root, {}),
+        )
+        ensure(work.images).initial_image = Image(qimage)
+    else:
+        node_type = "ImageUpscaleWithModel"
+        work = workflow.prepare_upscale_simple(Image(qimage), model["filename"], scale)
     flow = workflow.create(work, client.models)
-    upscale_node = next(n.id for n in flow if n.type == "ImageUpscaleWithModel")
+    upscale_node = next(n.id for n in flow if n.type == node_type)
 
     start = perf_counter()
     job_id = await client.enqueue(work)
     async for msg in messages:
+        if msg.event is ClientEvent.disconnected:
+            raise RuntimeError(
+                "ComfyUI disconnected; resume the saved benchmark after restarting it"
+            )
         if msg.job_id != job_id:
             continue
         if msg.event is ClientEvent.error:
             raise RuntimeError(msg.error)
+        if msg.event is ClientEvent.interrupted:
+            raise RuntimeError("Upscale benchmark was interrupted")
         if msg.event is ClientEvent.finished:
             elapsed = perf_counter() - start
             assert msg.images is not None and len(msg.images) == 1
@@ -1295,7 +1316,18 @@ async def run_upscale_benchmark(
     assert str(upscale_node) not in cached, "Upscale node was cached; timing would be invalid"
     timestamps = {event: data["timestamp"] for event, data in events}
     server_seconds = (timestamps["execution_success"] - timestamps["execution_start"]) / 1000
-    return result, {"wall_seconds": elapsed, "server_seconds": server_seconds, "job_id": job_id}
+    return result, {
+        "wall_seconds": elapsed,
+        "server_seconds": server_seconds,
+        "job_id": job_id,
+        "workflow": flow.root,
+    }
+
+
+def save_upscale_metadata(path: Path, data: dict):
+    temporary = path.with_suffix(".tmp")
+    temporary.write_text(json.dumps(data, indent=4))
+    temporary.replace(path)
 
 
 def test_upscale_benchmark(pytestconfig, qtapp, client):
@@ -1304,48 +1336,87 @@ def test_upscale_benchmark(pytestconfig, qtapp, client):
     if not isinstance(client, ComfyClient):
         pytest.skip("Upscale benchmark runs local")
 
-    manifest = json.loads((root_dir / "scripts" / "upscale_benchmark.json").read_text())
+    manifest_path = root_dir / pytestconfig.getoption("--upscale-manifest")
+    manifest = json.loads(manifest_path.read_text())
     scale, repeats = manifest["scale"], manifest["repeats"]
-    assert scale == 4 and repeats >= 1
+    multiple = manifest.get("output_multiple", scale)
+    assert scale in (2, 4) and repeats >= 1 and multiple % scale == 0
     models = manifest["models"]
-    missing = [m["filename"] for m in models if m["filename"] not in client.models.upscalers]
-    assert not missing, f"Download models from scripts/upscale_benchmark.json first: {missing}"
     for model in models:
-        path = root_dir / "scripts" / "downloads" / "models" / "upscale_models" / model["filename"]
-        if path.exists():
-            assert hashlib.sha256(path.read_bytes()).hexdigest() == model["sha256"], path
+        if node_type := model.get("node_type"):
+            assert node_type in client.models.node_inputs, f"Install node pack for {node_type}"
+        else:
+            assert model["filename"] in client.models.upscalers, f"Download model: {model}"
+            path = (
+                root_dir / "scripts" / "downloads" / "models" / "upscale_models" / model["filename"]
+            )
+            if path.exists():
+                assert hashlib.sha256(path.read_bytes()).hexdigest() == model["sha256"], path
 
     queue = qtapp.run(client._get("queue"))
     assert not queue["queue_running"] and not queue["queue_pending"], "Server must be idle"
-    output_dir = config.benchmark_dir / datetime.now(UTC).strftime("upscale-%Y%m%d-%H%M%S")
-    output_dir.mkdir(parents=True)
+    resume = pytestconfig.getoption("--upscale-resume")
+    label = f"{manifest['name']}-" if manifest.get("name") else ""
+    output_dir = (
+        root_dir / resume
+        if resume
+        else config.benchmark_dir / datetime.now(UTC).strftime(f"upscale-{label}%Y%m%d-%H%M%S")
+    )
+    output_dir.mkdir(parents=True, exist_ok=bool(resume))
     run = {
         **manifest,
         "kind": "upscale",
+        "manifest": pytestconfig.getoption("--upscale-manifest"),
         "created": datetime.now(UTC).isoformat(),
         "system": qtapp.run(client._get("system_stats")),
         "method": (
-            "Native 4x, full original references cropped at right/bottom to multiples of 4; "
+            f"{scale}x upscale, full original references cropped at right/bottom to multiples of {multiple}; "
             "Pillow bicubic antialiased downsampling; lossless PNG inputs/outputs. "
-            "One untimed warmup per image/model, then three timed runs with identical pixels "
+            f"One untimed warmup per image/model, then {repeats} timed runs with identical pixels "
             "and unique PNG metadata; history verifies the upscale node was not cached. "
             "Times include the simple workflow's image decoding, upscale, PNG encoding and "
             "(wall time only) client transfers; not isolated GPU kernel time. "
-            "Stock ComfyUI precision/tiling, no diffusion. Metrics shave 4 output pixels: "
+            f"Node-default precision/tiling, no diffusion. Metrics shave {scale} output pixels: "
             "PSNR on RGB, SSIM on full-range BT.601 luma, Gaussian 11x11 sigma=1.5, "
-            "population covariance and valid windows. Report means weight images equally."
+            "population covariance and valid windows. Report means weight images equally. "
+            + manifest.get("method_notes", "")
         ),
     }
-    (output_dir / "run.json").write_text(json.dumps(run, indent=4))
     meta = {}
+    if resume:
+        previous = json.loads((output_dir / "run.json").read_text())
+        for key in ["models", "scale", "repeats", "output_multiple"]:
+            assert previous.get(key) == run.get(key), f"Resume manifest differs: {key}"
+        for key in ["comfyui_version", "pytorch_version"]:
+            assert previous["system"]["system"][key] == run["system"]["system"][key]
+        assert previous["system"]["devices"][0]["name"] == run["system"]["devices"][0]["name"]
+        previous.setdefault("resumes", []).append({
+            "created": run["created"],
+            "system": run["system"],
+        })
+        run = previous
+        meta = json.loads((output_dir / "meta.json").read_text())
+    save_upscale_metadata(output_dir / "run.json", run)
     samples = []
     for path in sorted((image_dir / "upscale").iterdir()):
         if path.suffix.lower() not in {".png", ".jpg", ".jpeg", ".webp"}:
             continue
+        if resume:
+            info = dict(meta[f"benchmark_upscale_{path.stem}_lanczos"])
+            for key in ["model", "name", "timings", "psnr_rgb", "ssim_y"]:
+                del info[key]
+            assert (output_dir / info["reference"]).exists()
+            samples.append((path.stem, info, Image.load(output_dir / info["input"])))
+            continue
         with PILImage.open(path) as original:
             reference = original.convert("RGB")
         width, height = reference.size
-        reference = reference.crop((0, 0, width // scale * scale, height // scale * scale))
+        reference = reference.crop((
+            0,
+            0,
+            width // multiple * multiple,
+            height // multiple * multiple,
+        ))
         reference.save(output_dir / f"{path.stem}_reference.png")
         low_res = reference.resize(
             (reference.width // scale, reference.height // scale), PILImage.Resampling.BICUBIC
@@ -1375,25 +1446,28 @@ def test_upscale_benchmark(pytestconfig, qtapp, client):
         }
         samples.append((path.stem, info, Image.load(output_dir / info["input"])))
     assert samples, "No benchmark images found"
-    (output_dir / "meta.json").write_text(json.dumps(meta, indent=4))
+    save_upscale_metadata(output_dir / "meta.json", meta)
     print(f"\nUpscale benchmark: {output_dir}", flush=True)
 
     messages = client.listen()
     qtapp.run(anext(messages))
     for model in models:
         for scenario, info, image in samples:
+            result_name = f"benchmark_upscale_{scenario}_{model['id']}"
+            if result_name in meta:
+                assert len(meta[result_name]["timings"]) == repeats
+                assert (output_dir / f"{result_name}_local.png").exists()
+                print(f"- {model['id']} | {scenario} (already complete)", flush=True)
+                continue
             print(f"- {model['id']} | {scenario}", flush=True)
-            result, warmup = qtapp.run(
-                run_upscale_benchmark(client, messages, image, model["filename"], scale)
-            )
+            result, warmup = qtapp.run(run_upscale_benchmark(client, messages, image, model, scale))
             timings = []
             for _ in range(repeats):
                 result, timing = qtapp.run(
-                    run_upscale_benchmark(client, messages, image, model["filename"], scale)
+                    run_upscale_benchmark(client, messages, image, model, scale)
                 )
                 assert result.extent == Extent(*info["reference_size"])
                 timings.append(timing)
-            result_name = f"benchmark_upscale_{scenario}_{model['id']}"
             result.save(output_dir / f"{result_name}_local.png")
             with PILImage.open(output_dir / info["reference"]) as reference:
                 metrics = upscale_metrics(reference, result.to_pil(), border=scale)
@@ -1401,12 +1475,12 @@ def test_upscale_benchmark(pytestconfig, qtapp, client):
                 **info,
                 "model": model["id"],
                 "name": model["name"],
-                "filename": model["filename"],
+                "backend": model,
                 "warmup": warmup,
                 "timings": timings,
                 **metrics,
             }
-            (output_dir / "meta.json").write_text(json.dumps(meta, indent=4))
+            save_upscale_metadata(output_dir / "meta.json", meta)
             print(
                 f"  {median(t['wall_seconds'] for t in timings):.3f}s | "
                 f"{metrics['psnr_rgb']:.2f} dB | SSIM {metrics['ssim_y']:.4f}",
