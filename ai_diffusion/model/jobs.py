@@ -25,6 +25,11 @@ class JobState(Flag):
     cancelled = 3
 
 
+class JobFlag(Flag):
+    applied = 1
+    favorite = 2
+
+
 class JobKind(Enum):
     diffusion = 0
     control_layer = 1
@@ -127,7 +132,7 @@ class Job:
     control: control.ControlLayer | None = None
     timestamp: datetime
     results: ImageCollection
-    in_use: dict[int, bool]
+    flags: dict[int, JobFlag]
 
     def __init__(self, id: str | None, kind: JobKind, params: JobParams):
         self.id = id
@@ -135,10 +140,10 @@ class Job:
         self.params = params
         self.timestamp = datetime.now(timezone.utc)
         self.results = ImageCollection()
-        self.in_use = {}
+        self.flags = {}
 
     def result_was_used(self, index: int):
-        return self.in_use.get(index, False)
+        return JobFlag.applied in self.flags.get(index, JobFlag(0))
 
 
 class JobQueue(QObject):
@@ -153,6 +158,7 @@ class JobQueue(QObject):
     job_finished = pyqtSignal(Job)
     job_discarded = pyqtSignal(Job)
     result_used = pyqtSignal(Item)
+    result_flags_changed = pyqtSignal(Item)
     result_discarded = pyqtSignal(Item)
 
     def __init__(self):
@@ -217,9 +223,18 @@ class JobQueue(QObject):
         self.count_changed.emit()
 
     def notify_used(self, job_id: str, index: int):
-        job = ensure(self.find(job_id))
-        job.in_use[index] = True
+        self.set_flag(job_id, index, JobFlag.applied, True)
         self.result_used.emit(self.Item(job_id, index))
+
+    def set_flag(self, job_id: str, index: int, flag: JobFlag, enabled: bool):
+        job = ensure(self.find(job_id))
+        flags = job.flags.get(index, JobFlag(0))
+        flags = flags | flag if enabled else flags & ~flag
+        if flags:
+            job.flags[index] = flags
+        else:
+            job.flags.pop(index, None)
+        self.result_flags_changed.emit(self.Item(job_id, index))
 
     def select(self, job_id: str, index: int):
         self.selection = [self.Item(job_id, index)]
@@ -237,8 +252,11 @@ class JobQueue(QObject):
         self.job_discarded.emit(job)
 
     def prune(self, keep: Job):
-        while self._memory_usage > settings.history_size and self._entries[0] != keep:
-            self._discard_job(self._entries[0])
+        for job in list(self._entries):
+            if self._memory_usage <= settings.history_size or job is keep:
+                break
+            if not any(job.flags.values()):
+                self._discard_job(job)
 
     def discard(self, job_id: str, index: int):
         job = ensure(self.find(job_id))
@@ -246,19 +264,29 @@ class JobQueue(QObject):
             self._discard_job(job)
             return
         for i in range(index, len(job.results) - 1):
-            job.in_use[i] = job.in_use.get(i + 1, False)
+            flags = job.flags.get(i + 1, JobFlag(0))
+            if flags:
+                job.flags[i] = flags
+            else:
+                job.flags.pop(i, None)
+        job.flags.pop(len(job.results) - 1, None)
         img = job.results.remove(index)
         self._memory_usage -= img.size / (1024**2)
         self.result_discarded.emit(self.Item(job_id, index))
 
-    def clear(self):
+    def clear(self, keep_marked=False):
         jobs_to_discard = [
             job
             for job in self._entries
             if job.kind in (JobKind.diffusion, JobKind.animation) and job.state is JobState.finished
         ]
         for job in jobs_to_discard:
-            self._discard_job(job)
+            if not keep_marked or not any(job.flags.values()):
+                self._discard_job(job)
+            elif job.kind is not JobKind.animation and not job.params.is_layered:
+                for index in reversed(range(len(job.results))):
+                    if not job.flags.get(index):
+                        self.discard(ensure(job.id), index)
 
     def any_executing(self):
         return any(j.state is JobState.executing for j in self._entries)

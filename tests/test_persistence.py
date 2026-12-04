@@ -18,10 +18,10 @@ from ai_diffusion.image import Bounds, Extent, Image, ImageCollection
 from ai_diffusion.model.connection import Connection
 from ai_diffusion.model.control import PromptKind
 from ai_diffusion.model.custom_workflow import WorkflowCollection
-from ai_diffusion.model.jobs import Job, JobKind, JobParams, JobState
+from ai_diffusion.model.jobs import Job, JobFlag, JobKind, JobParams, JobState
 from ai_diffusion.model.model import DocumentModel, InpaintContext, MaskSource, QueueMode
-from ai_diffusion.persistence import ModelSync, RecentlyUsedSync, _upgrade
-from ai_diffusion.settings import Settings
+from ai_diffusion.persistence import ModelSync, RecentlyUsedSync, _HistoryResult, _upgrade
+from ai_diffusion.settings import Settings, settings
 from ai_diffusion.style import Style, Styles
 
 from .conftest import qtapp
@@ -320,11 +320,31 @@ async def test_history(workflows_dir: Path):
     img_b = Image.create(Extent(512, 512), fill=0xFF0000FF)  # blue
     results = ImageCollection([img_a, img_b])
     model1.jobs.set_results(job1, results)
+    model1.jobs.notify_used("history-job-1", 0)
+    model1.jobs.set_flag("history-job-1", 1, JobFlag.favorite, True)
     model1.jobs.notify_finished(job1)
 
     # Wait for the async image-saving task to complete
     if sync1._image_task is not None:
         await sync1._image_task
+
+    storage_limit = settings.history_storage
+    try:
+        settings.history_storage = 0
+        sync1._prune()
+        assert len(sync1._history) == 1
+        assert sync1.memory_used > 0
+    finally:
+        settings.history_storage = storage_limit
+
+    legacy = _HistoryResult.from_dict({
+        "id": "legacy",
+        "slot": 0,
+        "offsets": [],
+        "params": {"bounds": [0, 0, 64, 64], "name": "legacy"},
+        "in_use": {"0": True, "1": False},
+    })
+    assert legacy.flags == {0: JobFlag.applied}
 
     # Force the state JSON to be written as well
     sync1._save()
@@ -344,6 +364,7 @@ async def test_history(workflows_dir: Path):
     assert restored_job.params.name == "history test"
     assert restored_job.params.seed == 99
     assert len(restored_job.results) == 2
+    assert restored_job.flags == {0: JobFlag.applied, 1: JobFlag.favorite}
 
     # Check image content is intact
     restored_a = restored_job.results[0]

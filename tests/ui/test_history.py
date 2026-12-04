@@ -13,7 +13,7 @@ from ai_diffusion.document import KritaDocument
 from ai_diffusion.image import Bounds, Extent, Image, ImageCollection
 from ai_diffusion.model.connection import Connection
 from ai_diffusion.model.custom_workflow import WorkflowCollection
-from ai_diffusion.model.jobs import JobKind, JobParams
+from ai_diffusion.model.jobs import JobFlag, JobKind, JobParams
 from ai_diffusion.model.model import DocumentModel
 from ai_diffusion.model.root import root
 from ai_diffusion.settings import settings
@@ -39,7 +39,7 @@ def _add_job(model: DocumentModel, id: str, prompt: str, count=2, used=()):
     ])
     model.jobs.set_results(job, images)
     for i in used:
-        job.in_use[i] = True
+        job.flags[i] = JobFlag.applied
     model.jobs.notify_finished(job)
     return job
 
@@ -112,6 +112,19 @@ async def test_history_top_bar(workflows_dir: Path):
             ("b", 1),
         ]
 
+        model.jobs.set_flag("c", 0, JobFlag.favorite, True)
+        model.jobs.set_flag("b", 1, JobFlag.favorite, True)
+        assert _items(widget) == [
+            ("a", None),
+            ("a", 0),
+            ("b", None),
+            ("b", 1),
+            ("c", None),
+            ("c", 0),
+        ]
+        model.jobs.set_flag("c", 0, JobFlag.favorite, False)
+        assert _items(widget) == [("a", None), ("a", 0), ("b", None), ("b", 1)]
+
         # sort toggle reverses the order (newest first)
         widget._star_button.setChecked(False)
         widget._toggle_sort()
@@ -127,6 +140,11 @@ async def test_history_top_bar(workflows_dir: Path):
             ("a", 0),
             ("a", 1),
         ]
+        model.jobs.clear(keep_marked=True)
+        assert len(model.jobs) == 2
+        assert model.jobs[0].flags == {0: JobFlag.applied}
+        assert model.jobs[1].flags == {0: JobFlag.applied | JobFlag.favorite}
+        assert len(model.jobs[0].results) == len(model.jobs[1].results) == 1
     finally:
         widget.deleteLater()
         await conn.disconnect()
