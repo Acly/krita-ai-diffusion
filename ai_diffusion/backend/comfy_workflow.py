@@ -582,8 +582,20 @@ class ComfyWorkflow:
             "T5TokenizerOptions", 1, clip=clip, min_padding=min_padding, min_length=min_length
         )
 
+    def empty_hidream_latent_image(self, extent: Extent, batch_size=1):
+        # Pixel latent (B, 3, H, W) in [-1, 1]; dims should be multiples of 32
+        return self.add(
+            "EmptyHiDreamO1LatentImage",
+            1,
+            width=extent.width,
+            height=extent.height,
+            batch_size=batch_size,
+        )
+
     def empty_latent_image(self, extent: Extent, arch: Arch, batch_size=1):
         w, h = extent.width, extent.height
+        if arch is Arch.sensenova:
+            return self.empty_hidream_latent_image(extent, batch_size)
         if arch.is_flux_like or arch.is_qwen_like or arch in (Arch.sd3, Arch.chroma, Arch.zimage):
             return self.add("EmptySD3LatentImage", 1, width=w, height=h, batch_size=batch_size)
         if arch.is_flux2 or arch is Arch.ernie:
@@ -705,6 +717,82 @@ class ComfyWorkflow:
             args[f"images.image_{i + 1}"] = image
         positive, negative, _ = self.add("TextEncodeQwenImage21", 3, **args)
         return ConditioningOutput(positive, negative)
+
+    def text_generate(
+        self,
+        clip: Output,
+        prompt: str | Output,
+        image: Output | None,
+        system_prompt: str,
+        *,
+        max_length: int = 512,
+        temperature: float = 0.7,
+        top_k: int = 64,
+    ):
+        # Vision LLM used by the template's auto_prompt branch to rewrite instructions.
+        # Dynamic-combo parameters use dotted input names in the API format, like images.image_1.
+        inputs: dict[str, Any] = {
+            "clip": clip,
+            "prompt": prompt,
+            "max_length": max_length,
+            "sampling_mode": "on",
+            "thinking": True,
+            "use_default_template": True,
+            "mtp": "auto",
+            "system_prompt": system_prompt,
+            "sampling_mode.temperature": temperature,
+            "sampling_mode.top_k": top_k,
+            "sampling_mode.top_p": 0.95,
+            "sampling_mode.min_p": 0.05,
+            "sampling_mode.repetition_penalty": 1.05,
+            "sampling_mode.presence_penalty": 0.0,
+            "sampling_mode.seed": 0,
+        }
+        if image is not None:
+            # TextGenerateV2 uses image1..image50 (no underscore)
+            inputs["images.image1"] = image
+        generated, _ = self.add("TextGenerateV2", 2, **inputs)
+        return generated
+
+    def hidream_reference_images(self, positive: Output, negative: Output, images: list[Output]):
+        # Attaches raw IMAGE references (up to 5) to both conditionings
+        inputs = {"positive": positive, "negative": negative}
+        for i, image in enumerate(images):
+            inputs[f"images.image_{i + 1}"] = image
+        return self.add("HiDreamO1ReferenceImages", 2, **inputs)
+
+    def sensenova_conditioning(
+        self,
+        clip: Output,
+        positive: Output,
+        negative: Output,
+        *,
+        task: str = "image",
+        max_tokens: int = 1024,
+        samples: Output | None = None,
+        thinking: bool = True,
+    ):
+        # DynamicCombo: the API value is the option key (a string); ComfyUI
+        # reconstructs the {"task": key, ...} dict from dotted inputs itself.
+        inputs: dict[str, Any] = {
+            "clip": clip,
+            "conditioning": positive,
+            "negative": negative,
+            "task": task,
+            "max_tokens": max_tokens,
+        }
+        if task == "interleave":
+            inputs["task.thinking"] = thinking
+        if task in ("interleave", "self-correction") and samples is not None:
+            inputs["task.samples"] = samples
+        return self.add("SenseNovaConditioning", 4, **inputs)
+
+    def sensenova_decode(self, clip: Output, conditioning: Output, samples: Output | None = None):
+        # For interleave / self-correction pipelines
+        args = {"clip": clip, "conditioning": conditioning}
+        if samples is not None:
+            args["samples"] = samples
+        return self.add("SenseNovaInterleaveDecode", 3, **args)
 
     def background_region(self, conditioning: Output):
         return self.add("ETN_BackgroundRegion", 1, conditioning=conditioning)

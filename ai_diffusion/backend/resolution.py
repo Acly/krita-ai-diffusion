@@ -136,7 +136,7 @@ class ScaledExtent(NamedTuple):
 # Image resolution for diffusion should be divisible by this factor, either because it is the
 # required latent compression factor, or to avoid border artifacts with UNET models.
 def diffusion_multiple(arch: Arch):
-    return 32 if arch is Arch.qwen2 else 16
+    return 32 if arch in (Arch.qwen2, Arch.sensenova) else 16
 
 
 class CheckpointResolution(NamedTuple):
@@ -157,6 +157,7 @@ class CheckpointResolution(NamedTuple):
                 Arch.sdxl: (640, 1280, 800**2, 1024**2),
                 Arch.sd3: (512, 1536, 512**2, 1536**2),
                 Arch.krea2: (256, no_limit, 512**2, no_limit**2),
+                Arch.sensenova: (1024, 4096, 1024**2, 4096**2),  # trained on up to 4 MP
             }
             default = (256, 2048, 512**2, 2048**2)
             if inpaint:
@@ -196,7 +197,8 @@ def prepare_diffusion_input(
     mult = diffusion_multiple(arch)
 
     # The checkpoint may require a different resolution than what is requested.
-    if arch.is_edit:
+    # SenseNova uses a pixel latent, so a second pass cannot refine the first one.
+    if arch.is_edit or arch is Arch.sensenova:
         downscale = False  # Never use 2-pass generation for edit models
 
     min_size, max_size, min_scale, max_scale = CheckpointResolution.compute(
