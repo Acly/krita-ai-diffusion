@@ -64,7 +64,7 @@ from PyQt6.QtWidgets import (
 from ..backend.api import WorkflowKind
 from ..image import Bounds, Extent, Image
 from ..localization import translate as _
-from ..model.jobs import Job, JobKind, JobParams, JobQueue, JobState
+from ..model.jobs import Job, JobFlag, JobKind, JobParams, JobQueue, JobState
 from ..model.model import DocumentModel, Workspace
 from ..model.properties import Binding
 from ..model.region import RootRegion
@@ -169,16 +169,26 @@ def copy_job_info(job: Job):
         clipboard.setText(text)
 
 
-def discard_all_results(model: DocumentModel, parent: QWidget):
+def add_favorite_action(menu: QMenu, jobs: JobQueue, job: Job, index: int):
+    favorite = JobFlag.favorite in job.flags.get(index, JobFlag(0))
+    menu.addAction(
+        _("Remove from Favorites") if favorite else _("Add to Favorites"),
+        lambda: jobs.set_flag(ensure(job.id), index, JobFlag.favorite, not favorite),
+    )
+
+
+def discard_all_results(model: DocumentModel, parent: QWidget, keep_marked=False):
     reply = QMessageBox.warning(
         parent,
         _("Clear History"),
-        _("Are you sure you want to discard all generated images?"),
+        _("Are you sure you want to discard all unmarked generated images?")
+        if keep_marked
+        else _("Are you sure you want to discard all generated images?"),
         QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
         QMessageBox.StandardButton.No,
     )
     if reply == QMessageBox.StandardButton.Yes:
-        model.jobs.clear()
+        model.jobs.clear(keep_marked=keep_marked)
         model.hide_preview(delete_layer=True)
         return True
     return False
@@ -188,7 +198,18 @@ class HistoryWidget(QListWidget):
     item_activated = pyqtSignal(QListWidgetItem)
 
     _thumb_size = 96
-    _applied_icon = Image.load(theme.icon_path / "star.png")
+    _applied_icon = Image.load(theme.icon_path / "check.png")
+    _favorite_icon = Image.load(theme.icon_path / "star.png")
+
+    @staticmethod
+    def _flag_icon(job: Job, index: int):
+        flags = job.flags.get(index, JobFlag(0))
+        if JobFlag.favorite in flags:
+            return HistoryWidget._favorite_icon
+        if JobFlag.applied in flags:
+            return HistoryWidget._applied_icon
+        return None
+
     _list_css = f"""
         QListWidget {{ background-color: transparent; }}
         QListWidget::item:selected {{ border: 1px solid {theme.grey}; }}
@@ -241,7 +262,7 @@ class HistoryWidget(QListWidget):
         self._star_button.setIcon(theme.icon("star"))
         self._star_button.setCheckable(True)
         self._star_button.setChecked(False)
-        self._star_button.setToolTip(_("Show applied images only"))
+        self._star_button.setToolTip(_("Show applied or favorite images only"))
         self._star_button.toggled.connect(self._set_star_filter)
 
         self._sort_button = QToolButton(self._top_bar)
@@ -289,7 +310,7 @@ class HistoryWidget(QListWidget):
             jobs.selection_changed.connect(self.update_selection),
             jobs.job_finished.connect(self.add),
             jobs.job_discarded.connect(self.remove),
-            jobs.result_used.connect(self.update_image_thumbnail),
+            jobs.result_flags_changed.connect(self.update_image_thumbnail),
             jobs.result_discarded.connect(self.remove_image),
         ]
         self.rebuild()
@@ -452,7 +473,7 @@ class HistoryWidget(QListWidget):
         if item := self._find(id):
             job = ensure(self._model.jobs.find(id.job))
             item.setIcon(self._image_thumbnail(job, id.image))
-        elif self._star_filter:
+        if self._star_filter:
             self._rebuild()
 
     def select_item(self):
@@ -516,7 +537,7 @@ class HistoryWidget(QListWidget):
         else:
             indices = list(range(len(job.results)))
         if self._star_filter:
-            indices = [i for i in indices if job.result_was_used(i)]
+            indices = [i for i in indices if job.flags.get(i)]
         return indices
 
     def _job_at_edge(self, top: bool):
@@ -577,7 +598,7 @@ class HistoryWidget(QListWidget):
     def _set_star_filter(self, checked: bool):
         self._star_filter = checked
         self._star_button.setToolTip(
-            _("Show all images") if checked else _("Show applied images only")
+            _("Show all images") if checked else _("Show applied or favorite images only")
         )
         self._update_filter()
 
@@ -663,8 +684,8 @@ class HistoryWidget(QListWidget):
         min_height = min(4 * self._apply_button.height(), 2 * self._thumb_size)
         if thumb.extent.height < min_height:
             thumb = Image.crop(thumb, Bounds(0, 0, thumb.extent.width, min_height))
-        if job.result_was_used(index):  # add tiny star icon to mark used results
-            thumb.draw_image(self._applied_icon, offset=(thumb.extent.width - 28, 4))
+        if icon := self._flag_icon(job, index):
+            thumb.draw_image(icon, offset=(thumb.extent.width - 28, 4))
         return thumb.to_icon()
 
     def _show_context_menu(self, pos: QPoint):
@@ -681,6 +702,9 @@ class HistoryWidget(QListWidget):
             menu.addAction(_("Copy Seed"), self._copy_seed)
             menu.addAction(_("Info to Clipboard"), self._info_to_clipboard)
             menu.addSeparator()
+            index = self._item_data(item).image
+            if job is not None and index is not None:
+                add_favorite_action(menu, self._model.jobs, job, index)
             save_action = ensure(menu.addAction(_("Save Image"), self._save_image))
             if self._model.document.filename == "":
                 tt = _(
@@ -692,6 +716,9 @@ class HistoryWidget(QListWidget):
             menu.addAction(_("Discard Image"), self._discard_image)
             menu.addSeparator()
             menu.addAction(_("Clear History"), self._clear_all)
+            menu.addAction(
+                _("Clear History (keep marked)"), lambda: self._clear_all(keep_marked=True)
+            )
             menu.exec(ensure(self.viewport()).mapToGlobal(pos))
 
     def _show_context_menu_dropdown(self):
@@ -748,9 +775,9 @@ class HistoryWidget(QListWidget):
             if next_item >= 0:
                 self.setCurrentRow(next_item, QItemSelectionModel.SelectionFlag.Current)
 
-    def _clear_all(self):
-        if discard_all_results(self._model, self):
-            self.clear()
+    def _clear_all(self, keep_marked=False):
+        if discard_all_results(self._model, self, keep_marked):
+            self._rebuild()
 
 
 class AnimatedListItem(QListWidgetItem):
@@ -942,7 +969,6 @@ class PreviewReel(QWidget):
     scrolled by grabbing with the mouse or via the wheel (one wheel step per item)."""
 
     _nav_button_width = 24
-    _star = HistoryWidget._applied_icon
     _background_top = QColor(theme.base).darker(120)
     _background_bottom = QColor(theme.base).lighter(120)
     _overlay = QColor(0, 0, 0, 128)  # 50% black on top of placeholder input images
@@ -1051,7 +1077,7 @@ class PreviewReel(QWidget):
             jobs.count_changed.connect(self._sync_placeholders),
             jobs.job_finished.connect(self._on_job_finished),
             jobs.job_discarded.connect(self._on_job_discarded),
-            jobs.result_used.connect(self._on_result_used),
+            jobs.result_flags_changed.connect(self._on_result_used),
             jobs.result_discarded.connect(self._on_result_discarded),
             jobs.selection_changed.connect(self._on_selection_changed),
         ]
@@ -1136,9 +1162,9 @@ class PreviewReel(QWidget):
         # Use 2x thumb size for good quality on high-DPI screens
         size = 2 * self._thumb
         thumb = Image.scale_to_fit(job.results[index], Extent(size, size))
-        if job.result_was_used(index):  # add tiny star icon to mark used results
+        if icon := HistoryWidget._flag_icon(job, index):
             star_size = max(24, thumb.extent.width // 8)
-            star = Image.scale(self._star, Extent(star_size, star_size))
+            star = Image.scale(icon, Extent(star_size, star_size))
             thumb.draw_image(star, offset=(thumb.extent.width - star_size - 4, 4))
         return thumb.to_pixmap()
 
@@ -1789,6 +1815,7 @@ class PreviewReel(QWidget):
         menu.addAction(_("Copy Seed"), lambda: copy_job_seed(self._model, job))
         menu.addAction(_("Info to Clipboard"), lambda: copy_job_info(job))
         menu.addSeparator()
+        add_favorite_action(menu, self._model.jobs, job, item.index)
         save_action = ensure(menu.addAction(_("Save Image"), lambda: self._save_image(item)))
         if self._model.document.filename == "":
             tt = _(
@@ -1801,6 +1828,7 @@ class PreviewReel(QWidget):
         menu.addSeparator()
         menu.addAction(_("Open History"), self._open_history)
         menu.addAction(_("Clear History"), self._clear_all)
+        menu.addAction(_("Clear History (keep marked)"), lambda: self._clear_all(keep_marked=True))
 
     def _build_placeholder_menu(self, menu: QMenu, item: PreviewReelItem):
         menu.addAction(_("Info to Clipboard"), lambda: copy_job_info(item.job))
@@ -1831,8 +1859,8 @@ class PreviewReel(QWidget):
         if reply == QMessageBox.StandardButton.Yes:
             self._model.jobs.discard(ensure(item.job.id), item.index)
 
-    def _clear_all(self):
-        discard_all_results(self._model, self)
+    def _clear_all(self, keep_marked=False):
+        discard_all_results(self._model, self, keep_marked)
 
     def _open_history(self):
         for docker in Krita.instance().dockers():

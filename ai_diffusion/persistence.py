@@ -17,7 +17,7 @@ from .image import Image, ImageCollection
 from .localization import translate as _
 from .model.control import ControlLayer, ControlLayerList
 from .model.custom_workflow import CustomWorkspace
-from .model.jobs import Job, JobKind, JobParams, JobQueue
+from .model.jobs import Job, JobFlag, JobKind, JobParams, JobQueue
 from .model.model import DocumentModel, InpaintContext, MaskSource
 from .model.properties import deserialize, serialize
 from .model.region import Region, RootRegion
@@ -107,13 +107,18 @@ class _HistoryResult:
     offsets: list[int]  # offsets in bytes for result images
     params: JobParams
     kind: JobKind = JobKind.diffusion
-    in_use: dict[int, bool] = field(default_factory=dict)
+    flags: dict[int, JobFlag] = field(default_factory=dict)
 
     @staticmethod
     def from_dict(data: dict[str, Any]):
         data["params"] = JobParams.from_dict(data["params"])
         data["kind"] = JobKind[data.get("kind", "diffusion")]
-        data["in_use"] = {int(k): v for k, v in data.get("in_use", {}).items()}
+        in_use = data.pop("in_use", {})
+        data["flags"] = {int(k): JobFlag(v) for k, v in data.get("flags", {}).items()}
+        for index, used in in_use.items():
+            if used:
+                i = int(index)
+                data["flags"][i] = data["flags"].get(i, JobFlag(0)) | JobFlag.applied
         return _HistoryResult(**data)
 
 
@@ -196,7 +201,7 @@ class ModelSync:
             item = _HistoryResult.from_dict(result)
             if images_bytes := _find_annotation(model.document, f"result{item.slot}.webp"):
                 job = model.jobs.add_job(Job(item.id, item.kind, item.params))
-                job.in_use = item.in_use
+                job.flags = item.flags
                 results = ImageCollection.from_bytes(images_bytes, item.offsets)
                 model.jobs.set_results(job, results)
                 model.jobs.notify_finished(job)
@@ -214,7 +219,7 @@ class ModelSync:
         model.jobs.job_finished.connect(self._save_results)
         model.jobs.job_discarded.connect(self._remove_results)
         model.jobs.result_discarded.connect(self._remove_image)
-        model.jobs.result_used.connect(self._save_later)
+        model.jobs.result_flags_changed.connect(self._save_later)
         model.jobs.selection_changed.connect(self._save_later)
         self._track_regions(model.regions)
         self._track_control_layers(model.control)
@@ -260,7 +265,7 @@ class ModelSync:
 
         self._model.document.annotate(f"result{slot}.webp", image_data)
         self._history.append(
-            _HistoryResult(job.id or "", slot, image_offsets, job.params, job.kind, job.in_use)
+            _HistoryResult(job.id or "", slot, image_offsets, job.params, job.kind, job.flags)
         )
         self._memory_used[slot] = image_data.size()
         self._prune()
@@ -299,8 +304,13 @@ class ModelSync:
     def _prune(self):
         limit = settings.history_storage * 1024 * 1024
         used = self.memory_used
-        while used > limit and len(self._history) > 0:
-            slot = self._history.pop(0).slot
+        for item in list(self._history):
+            if used <= limit:
+                break
+            if any(item.flags.values()):
+                continue
+            self._history.remove(item)
+            slot = item.slot
             self._model.document.remove_annotation(f"result{slot}.webp")
             used -= self._memory_used.pop(slot, 0)
 
