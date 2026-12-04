@@ -116,5 +116,20 @@
         "steps": 20,
         "minimum_steps": 3,
         "cfg": 5.0
+    },
+    "SenseNova - Turbo": {
+        "sampler": "euler",
+        "scheduler": "simple",
+        "lora": "turbo",
+        "steps": 8,
+        "minimum_steps": 4,
+        "cfg": 1.0
+    },
+    "SenseNova - Quality": {
+        "sampler": "euler",
+        "scheduler": "simple",
+        "steps": 50,
+        "minimum_steps": 4,
+        "cfg": 4.0
     }
 }

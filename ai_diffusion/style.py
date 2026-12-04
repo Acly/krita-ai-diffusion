@@ -43,6 +43,12 @@ class StyleSettings:
         _("Extensions to the checkpoint which expand its range based on additional training"),
     )
 
+    prompt_enhancer = Setting(
+        _("Prompt Enhancer"),
+        False,
+        _("Use a vision LLM to rewrite the prompt before image generation."),
+    )
+
     style_prompt = Setting(
         _("Style Prompt"),
         "best quality, highres",
@@ -117,6 +123,7 @@ class Style(QObject):
     architecture: Arch = StyleSettings.architecture.default
     checkpoints: list[str] = StyleSettings.checkpoints.default
     loras: list[dict[str, str | float | bool]]
+    prompt_enhancer: bool = StyleSettings.prompt_enhancer.default
     style_prompt: str = StyleSettings.style_prompt.default
     negative_prompt: str = StyleSettings.negative_prompt.default
     vae: str = StyleSettings.vae.default

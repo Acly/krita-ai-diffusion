@@ -93,6 +93,7 @@ class Arch(Enum):
     ernie = "ERNIE Image"
     krea2 = "Krea 2"
     moss = "Moss"
+    sensenova = "SenseNova U1.6"
 
     auto = "Automatic"
     all = "All"
@@ -141,6 +142,9 @@ class Arch(Enum):
             return Arch.krea2
         if string == "moss-image":
             return Arch.moss
+        # SenseNova U1.6 reports an unknown base model, so it is detected by filename.
+        if string in {"sensenova", "sensenova_u15", "sensenova-u1.6"} or "sensenova" in filename:
+            return Arch.sensenova
         return None
 
     @staticmethod
@@ -208,7 +212,7 @@ class Arch(Enum):
 
     @property
     def supports_edit(self):  # includes text-to-image models that can also edit
-        return self.is_edit or self.is_flux2 or self is Arch.qwen2
+        return self.is_edit or self.is_flux2 or self in (Arch.qwen2, Arch.sensenova)
 
     @property
     def is_sdxl_like(self):
@@ -258,6 +262,8 @@ class Arch(Enum):
                 return ["qwen_3vl_4b"]
             case Arch.moss:
                 return ["qwen_35_9b"]
+            case Arch.sensenova:
+                return []  # CLIP is embedded in the full checkpoint
             case _:
                 raise ValueError(f"Unsupported architecture: {self}")
 
@@ -283,6 +289,7 @@ class Arch(Enum):
             Arch.ernie,
             Arch.krea2,
             Arch.moss,
+            Arch.sensenova,
         ]
 
 
@@ -425,7 +432,7 @@ class ControlMode(Enum):
 
     def can_substitute_instruction(self, arch: Arch):
         """True if this control mode is covered by instruction-following edit models."""
-        if arch.is_flux2 or arch is Arch.qwen2:
+        if arch.is_flux2 or arch is Arch.qwen2 or arch is Arch.sensenova:
             return self in [
                 ControlMode.style,
                 ControlMode.composition,
@@ -806,6 +813,7 @@ search_paths: dict[str, list[str]] = {
     resource_id(ResourceKind.lora, Arch.flux, "turbo"): ["flux.1-turbo"],
     resource_id(ResourceKind.lora, Arch.flux_k, "turbo"): ["flux.1-turbo"],
     resource_id(ResourceKind.lora, Arch.anima, "turbo"): ["anima-turbo-lora"],
+    resource_id(ResourceKind.lora, Arch.sensenova, "turbo"): ["sensenova_u1.6_8b_mot_8step_lora"],
     resource_id(ResourceKind.lora, Arch.sd15, ControlMode.face): ["ip-adapter-faceid-plusv2_sd15_lora", "ip-adapter-faceid-plus_sd15_lora"],
     resource_id(ResourceKind.lora, Arch.sdxl, ControlMode.face): ["ip-adapter-faceid-plusv2_sdxl_lora", "ip-adapter-faceid_sdxl_lora"],
     resource_id(ResourceKind.lora, Arch.flux, ControlMode.depth): ["flux1-depth"],
@@ -830,6 +838,13 @@ search_paths: dict[str, list[str]] = {
     resource_id(ResourceKind.text_encoder, Arch.all, "qwen_3vl_4b"): ["qwen3vl_4b", "qwen_3vl_4b", "qwen3-vl-4b"],
     resource_id(ResourceKind.text_encoder, Arch.all, "qwen_3vl_8b"): ["qwen3vl_8b", "qwen_3vl_8b", "qwen3-vl-8b"],
     resource_id(ResourceKind.text_encoder, Arch.all, "qwen_35_9b"): ["qwen35_9b", "qwen3.5_9b", "qwen3.5-9b", "qwen35-9b"],
+    # SenseNova prompt enhancer: separate Qwen3.5-9B VLM for rewriting instructions.
+    resource_id(ResourceKind.text_encoder, Arch.all, "sensenova_pe_i2i"): [
+        "qwen3.5_9b_qwen_image_2.1_pe_i2i"
+    ],
+    resource_id(ResourceKind.text_encoder, Arch.all, "sensenova_pe_t2i"): [
+        "qwen3.5_9b_qwen_image_2.1_pe_t2i"
+    ],
     resource_id(ResourceKind.vae, Arch.sd15, "default"): ["vae-ft-mse-840000-ema"],
     resource_id(ResourceKind.vae, Arch.sdxl, "default"): ["sdxl_vae"],
     resource_id(ResourceKind.vae, Arch.illu, "default"): ["sdxl_vae"],

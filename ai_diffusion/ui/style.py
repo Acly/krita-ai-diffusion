@@ -270,6 +270,8 @@ class StylePresets(SettingsTab):
             SwitchSetting(StyleSettings.self_attention_guidance, parent=self),
         )
 
+        add("prompt_enhancer", SwitchSetting(StyleSettings.prompt_enhancer, parent=self))
+
         self._checkpoint_advanced_widgets = [
             self._arch_select,
             self._vae,

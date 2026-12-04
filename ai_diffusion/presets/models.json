@@ -353,6 +353,16 @@
           "sha256": "56c06ad6cb80941e8203d3e248a16ad1263499ba870f2c1931aa724fdc7c25d3"
         }
       ]
+    },
+    {
+      "id": "checkpoint-u16-sensenova",
+      "name": "SenseNova U1.6 [int8]",
+      "files": [
+        {
+          "path": "models/checkpoints/sensenova_u1.6_8b_mot_int8_convrot.safetensors",
+          "url": "https://huggingface.co/Comfy-Org/SenseNova-U1/resolve/main/checkpoints/sensenova_u1.6_8b_mot_int8_convrot.safetensors"
+        }
+      ]
     }
   ],
   "upscale": [
@@ -692,6 +702,16 @@
           "path": "models/model_patches/Z-Image-Turbo-Fun-Controlnet-Tile-2.1-lite-2601-8steps.safetensors",
           "url": "https://huggingface.co/alibaba-pai/Z-Image-Turbo-Fun-Controlnet-Union-2.1/resolve/main/Z-Image-Turbo-Fun-Controlnet-Tile-2.1-lite-2601-8steps.safetensors",
           "sha256": "880bf452b060abfcbccedee56f8d3dbf8aed2cb0311b599210361b414fc8f2fd"
+        }
+      ]
+    },
+    {
+      "id": "lora-turbo-sensenova",
+      "name": "SenseNova U1.6 Turbo LoRA (8 step)",
+      "files": [
+        {
+          "path": "models/loras/sensenova_u1.6_8b_mot_8step_lora_bf16.safetensors",
+          "url": "https://huggingface.co/Comfy-Org/SenseNova-U1/resolve/main/loras/sensenova_u1.6_8b_mot_8step_lora_bf16.safetensors"
         }
       ]
     }

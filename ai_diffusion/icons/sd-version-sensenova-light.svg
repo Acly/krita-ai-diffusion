@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 135.46667 135.46667" version="1.1">
+  <rect x="1.7008928" y="25.527931" width="132.29167" height="90.132782" rx="21.166666" ry="24.035408" fill="#3d3d3d" fill-opacity="1"/>
+  <g fill="#c8c8c8" fill-opacity="1">
+    <rect x="33" y="36" width="46.8" height="46.8"/>
+    <rect x="80.2" y="59.2" width="22.8" height="23.2"/>
+    <rect x="56.6" y="83.6" width="22.8" height="22.8"/>
+    <rect x="80.2" y="83.6" width="22.8" height="22.8"/>
+  </g>
+  <g fill="none" stroke="#3d3d3d" stroke-width="1.6">
+    <line x1="74.0" y1="48.0" x2="79.8" y2="53.8"/>
+    <line x1="69.0" y1="48.0" x2="79.8" y2="58.8"/>
+    <line x1="64.0" y1="48.0" x2="79.8" y2="63.8"/>
+    <line x1="59.0" y1="48.0" x2="79.8" y2="68.8"/>
+    <line x1="54.0" y1="48.0" x2="79.8" y2="73.8"/>
+    <line x1="49.0" y1="48.0" x2="79.8" y2="78.8"/>
+    <line x1="45.0" y1="49.0" x2="78.8" y2="82.8"/>
+    <line x1="45.0" y1="54.0" x2="73.8" y2="82.8"/>
+    <line x1="45.0" y1="59.0" x2="68.8" y2="82.8"/>
+    <line x1="45.0" y1="64.0" x2="63.8" y2="82.8"/>
+    <line x1="45.0" y1="69.0" x2="58.8" y2="82.8"/>
+    <line x1="45.0" y1="74.0" x2="53.8" y2="82.8"/>
+    <line x1="45.0" y1="79.0" x2="48.8" y2="82.8"/>
+  </g>
+  <rect x="56.2" y="59.2" width="23.6" height="23.6" fill="#3d3d3d" fill-opacity="1"/>
+</svg>

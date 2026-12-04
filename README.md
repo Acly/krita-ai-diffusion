@@ -26,8 +26,8 @@ The main goals of this project are:
 * **Inpainting**: Use selections for generative fill, expand, to add or remove objects
 * **Live Painting**: Let AI interpret your canvas in real time for immediate feedback. [Watch Video](https://youtu.be/AF2VyqSApjA?si=Ve5uQJWcNOATtABU)
 * **Upscaling**: Upscale and enrich images to 4k, 8k and beyond without running out of memory.
-* **Diffusion Models**: Flux 2, Z-Image, Stable Diffusion 1.5, XL, Illustrious
-* **Edit Models**: Make modifications to images via text instructions
+* **Diffusion Models**: Flux 2, SenseNova U1.6, Z-Image, Stable Diffusion 1.5, XL, Illustrious
+* **Edit Models**: Make modifications to images via text instructions (Flux Kontext, Qwen Edit, SenseNova U1.6)
 * **ControlNet**: Scribble, Line art, Canny edge, Pose, Depth, Normals, Segmentation, +more
 * **IP-Adapter**: Reference images, Style and composition transfer, Face swap
 * **Regions**: Assign individual text descriptions to image areas defined by layers.

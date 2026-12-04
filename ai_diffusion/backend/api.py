@@ -111,6 +111,7 @@ class ConditioningInput:
     regions: list[RegionInput] = field(default_factory=list)
     language: str = ""
     edit_reference: bool = False  # use input image as conditioning reference
+    prompt_enhancer: bool = False  # rewrite the prompt with a vision LLM before encoding
 
 
 class InpaintMode(Enum):
@@ -265,7 +266,7 @@ def _base_cost(arch: Arch):
         return 1
     if arch.is_sdxl_like:
         return 2
-    if arch.is_flux_like or arch.is_flux2:
+    if arch.is_flux_like or arch.is_flux2 or arch is Arch.sensenova:
         return 4
     if arch is Arch.zimage:
         return 6
