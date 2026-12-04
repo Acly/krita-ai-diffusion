@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 from dataclasses import asdict, dataclass, field, fields
+from datetime import datetime
 from enum import Enum
 from time import time
 from typing import Any
@@ -108,6 +109,7 @@ class _HistoryResult:
     params: JobParams
     kind: JobKind = JobKind.diffusion
     flags: dict[int, JobFlag] = field(default_factory=dict)
+    timestamp: str = ""
 
     @staticmethod
     def from_dict(data: dict[str, Any]):
@@ -201,6 +203,8 @@ class ModelSync:
             item = _HistoryResult.from_dict(result)
             if images_bytes := _find_annotation(model.document, f"result{item.slot}.webp"):
                 job = model.jobs.add_job(Job(item.id, item.kind, item.params))
+                if item.timestamp:
+                    job.timestamp = datetime.fromisoformat(item.timestamp)
                 job.flags = item.flags
                 results = ImageCollection.from_bytes(images_bytes, item.offsets)
                 model.jobs.set_results(job, results)
@@ -263,9 +267,10 @@ class ModelSync:
         else:
             image_data, image_offsets = job.results.to_bytes(settings.history_format)
 
+        time = job.timestamp.isoformat()
         self._model.document.annotate(f"result{slot}.webp", image_data)
         self._history.append(
-            _HistoryResult(job.id or "", slot, image_offsets, job.params, job.kind, job.flags)
+            _HistoryResult(job.id or "", slot, image_offsets, job.params, job.kind, job.flags, time)
         )
         self._memory_used[slot] = image_data.size()
         self._prune()

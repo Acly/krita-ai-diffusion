@@ -4,6 +4,7 @@ document annotations and the plugin's settings.json file."""
 from __future__ import annotations
 
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
@@ -302,8 +303,9 @@ def test_upgrade_v1_region_controls():
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.parametrize("legacy_timestamp", [False, True])
 @qtapp
-async def test_history(workflows_dir: Path):
+async def test_history(workflows_dir: Path, legacy_timestamp: bool):
     """ModelSync encodes finished job result images into the document annotations and
     restores them (with correct images and metadata) when loaded by a new ModelSync."""
 
@@ -315,6 +317,7 @@ async def test_history(workflows_dir: Path):
     bounds = Bounds(0, 0, 512, 512)
     params = JobParams(bounds=bounds, name="history test", seed=99)
     job1 = model1.jobs.add_job(Job("history-job-1", JobKind.diffusion, params))
+    job1.timestamp = datetime(2025, 8, 9, 1, 12, 34, tzinfo=timezone.utc)
 
     img_a = Image.create(Extent(512, 512), fill=0xFFFF0000)  # red
     img_b = Image.create(Extent(512, 512), fill=0xFF0000FF)  # blue
@@ -349,6 +352,14 @@ async def test_history(workflows_dir: Path):
     # Force the state JSON to be written as well
     sync1._save()
 
+    if legacy_timestamp:
+        annotation = model1.document.find_annotation("ui.json")
+        assert annotation is not None
+        state = json.loads(annotation.data())
+        del state["history"][0]["timestamp"]
+        model1.document.annotate("ui.json", QByteArray(json.dumps(state).encode()))
+
+    before_restore = datetime.now(timezone.utc)
     # ── restore ───────────────────────────────────────────────────────────
     Krita.instance().setActiveDocument(krita_doc)
     doc2 = KritaDocument(krita_doc, None)
@@ -363,6 +374,10 @@ async def test_history(workflows_dir: Path):
     assert restored_job.state is JobState.finished
     assert restored_job.params.name == "history test"
     assert restored_job.params.seed == 99
+    if legacy_timestamp:
+        assert before_restore <= restored_job.timestamp <= datetime.now(timezone.utc)
+    else:
+        assert restored_job.timestamp == job1.timestamp
     assert len(restored_job.results) == 2
     assert restored_job.flags == {0: JobFlag.applied, 1: JobFlag.favorite}
 
