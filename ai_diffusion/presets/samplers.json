@@ -117,11 +117,12 @@
         "minimum_steps": 3,
         "cfg": 5.0
     },
-    "Qwen Image 2.1 Turbo - Euler": {
+    "Qwen 2.1 Turbo - Euler": {
         "sampler": "euler",
         "scheduler": "qwen21_turbo",
         "steps": 8,
-        "minimum_steps": 4,
+        "fixed_step_count": true,
+        "minimum_steps": 0,
         "cfg": 1.0
     }
 }

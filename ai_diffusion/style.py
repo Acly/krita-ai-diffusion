@@ -225,7 +225,7 @@ class Style(QObject):
         sampler_name = self.live_sampler if is_live else self.sampler
         preset = SamplerPresets.instance()[sampler_name]
         max_steps = self.live_sampler_steps if is_live else self.sampler_steps
-        max_steps = max_steps or preset.steps
+        max_steps = preset.steps if preset.fixed_step_count else max_steps or preset.steps
         min_steps = min(preset.minimum_steps, max_steps)
         return min_steps, max_steps
 
@@ -352,6 +352,7 @@ class SamplerPreset(NamedTuple):
     lora: str | None = None
     minimum_steps: int = 4
     hidden: bool = False
+    fixed_step_count: bool = False
 
 
 class SamplerPresets:

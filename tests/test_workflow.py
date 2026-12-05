@@ -62,6 +62,20 @@ def automatic_inpaint(
     return params
 
 
+@pytest.mark.parametrize("is_live", [False, True])
+@pytest.mark.parametrize("strength, start_step", [(1.0, 0), (0.75, 2), (0.5, 4), (0.25, 6)])
+def test_fixed_step_sampling(is_live, strength, start_step):
+    style = Style(Path("test_style.json"))
+    style.sampler = style.live_sampler = "Qwen 2.1 Turbo - Euler"
+    style.sampler_steps = style.live_sampler_steps = 42
+
+    sampling = workflow.sampling_from_style(style, strength, is_live)
+    assert sampling.sampler == "euler"
+    assert sampling.scheduler == "qwen21_turbo"
+    assert sampling.total_steps == 8
+    assert sampling.start_step == start_step
+
+
 def test_inpaint_params():
     bounds = Bounds(0, 0, 100, 100)
     no_cond = ConditioningInput("")

@@ -117,6 +117,7 @@ class SamplerWidget(QWidget):
         if preset.lora:
             text += f" +LoRA '{preset.lora}'"
         self._sampler_info.setText(text)
+        self._steps.setEnabled(not preset.fixed_step_count)
 
     def _open_user_presets(self):
         path = SamplerPresets.instance().write_stub()
@@ -129,7 +130,11 @@ class SamplerWidget(QWidget):
 
     def read(self, style: Style):
         self._preset.setCurrentText(getattr(style, f"{self.prefix}sampler"))
-        self._steps.value = getattr(style, f"{self.prefix}sampler_steps")
+        self._steps.value = (
+            self.preset.steps
+            if self.preset.fixed_step_count
+            else getattr(style, f"{self.prefix}sampler_steps")
+        )
         self._cfg.value = getattr(style, f"{self.prefix}cfg_scale")
         self._update_info()
 
