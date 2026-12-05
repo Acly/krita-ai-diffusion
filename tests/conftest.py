@@ -103,7 +103,7 @@ def _qtapp_fixture():
 def reset_krita_state():
     from krita import Krita
 
-    Krita._instance = None  # type: ignore[assignment]
+    Krita._instance = None  # ty: ignore[missing-attribute]  mock singleton
     KritaDocument._instances.clear()
 
 
@@ -303,7 +303,7 @@ class CloudService:
 
     def worker_secret(self):
         if not self._worker_secret:
-            from service.pod.lib.environment import Config  # type: ignore
+            from service.pod.lib.environment import Config
 
             self._worker_secret = Config.from_env().secrets.interstice_worker_secret
             assert self._worker_secret, "Worker secret not set"

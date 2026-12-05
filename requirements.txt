@@ -5,7 +5,7 @@
 
 # Development
 ruff
-pyright
+ty
 debugpy
 requests
 uv

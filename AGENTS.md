@@ -47,7 +47,7 @@ Always run checks, formatting and linting:
 ```
 ruff check
 ruff format
-pyright
+ty check
 ```
 
 ### Tests

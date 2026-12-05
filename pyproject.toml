@@ -29,7 +29,15 @@ preview = true
 include = '(ai_diffusion|scripts|tests)/.*\.pyi?$'
 extend-exclude = 'websockets|krita\.pyi$'
 
-[tool.pyright]
+[tool.ty.environment]
+python-version = "3.12"
+extra-paths = ["scripts/typeshed"]
+
+[tool.ty.analysis]
+# Optional private repository, unavailable in public CI checkouts.
+allowed-unresolved-imports = ["service.pod.lib.environment"]
+
+[tool.ty.src]
 include = ["ai_diffusion", "scripts/*.py", "tests"]
 exclude = [
     "**/__pycache__",
@@ -39,11 +47,8 @@ exclude = [
     "tests/test_image_transfer.py",
     "ai_diffusion/websockets",
     "ai_diffusion/debugpy",
+    "krita.pyi",
 ]
-ignore = ["ai_diffusion/websockets", "ai_diffusion/debugpy", "krita.pyi"]
-extraPaths = ["scripts/typeshed"]
-reportMissingModuleSource = false
-typeCheckingMode = "standard"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

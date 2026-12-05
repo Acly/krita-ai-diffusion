@@ -19,7 +19,7 @@ from PyQt6.QtCore import (
     QSize,
     Qt,
     QTimer,
-    pyqtProperty,  # type: ignore
+    pyqtProperty,
     pyqtSignal,
 )
 from PyQt6.QtGui import (
@@ -1057,10 +1057,10 @@ class PreviewReel(QWidget):
             self.update()
 
     @pyqtProperty(float)
-    def scroll_offset(self):  # type: ignore
+    def scroll_offset(self):
         return self._offset
 
-    @scroll_offset.setter  # type: ignore
+    @scroll_offset.setter
     def scroll_offset(self, value: float):
         self._set_offset(value)
 

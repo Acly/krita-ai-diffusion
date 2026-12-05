@@ -6,7 +6,7 @@ from collections.abc import Callable, Iterable
 from enum import Enum
 from math import sqrt
 from pathlib import Path
-from typing import Any, NamedTuple, SupportsIndex, cast
+from typing import TYPE_CHECKING, Any, NamedTuple, SupportsIndex, cast
 
 from PyQt6.QtCore import QBuffer, QByteArray, QFile, QIODevice, QRect, QSize, Qt
 from PyQt6.QtGui import (
@@ -29,6 +29,9 @@ from .platform_tools import is_linux
 from .settings import ImageFileFormat, settings
 from .util import clamp, ensure
 from .util import client_logger as log
+
+if TYPE_CHECKING:
+    from collections.abc import Buffer
 
 
 def multiple_of(number, multiple):
@@ -613,7 +616,7 @@ class Image:
         bits = self._qimage.constBits()
         assert bits is not None, "Accessing data of invalid image"
         ptr = bits.asarray(w * h * c)
-        array = np.frombuffer(ptr, np.uint8).reshape(h, w, c)  # type: ignore
+        array = np.frombuffer(cast("Buffer", ptr), np.uint8).reshape(h, w, c)
         return array.astype(np.float32) / 255
 
     def write(

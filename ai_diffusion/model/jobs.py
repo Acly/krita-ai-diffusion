@@ -15,7 +15,7 @@ from ..style import Style
 from ..util import ensure
 
 if TYPE_CHECKING:
-    from . import control
+    from .control import ControlLayer, ControlLayerList
 
 
 class JobState(Flag):
@@ -99,7 +99,7 @@ class JobParams:
         self.metadata["steps"] = style.sampler_steps
         self.metadata["guidance"] = style.cfg_scale
 
-    def set_control(self, control: control.ControlLayerList):
+    def set_control(self, control: ControlLayerList):
         self.metadata["control"] = [
             {
                 "mode": c.mode.text,
@@ -129,7 +129,7 @@ class Job:
     kind: JobKind
     state = JobState.queued
     params: JobParams
-    control: control.ControlLayer | None = None
+    control: ControlLayer | None = None
     timestamp: datetime
     results: ImageCollection
     flags: dict[int, JobFlag]
@@ -171,7 +171,7 @@ class JobQueue(QObject):
     def add(self, kind: JobKind, params: JobParams):
         return self.add_job(Job(None, kind, params))
 
-    def add_control(self, control: control.ControlLayer, bounds: Bounds):
+    def add_control(self, control: ControlLayer, bounds: Bounds):
         job = Job(None, JobKind.control_layer, JobParams(bounds, f"[Control] {control.mode.text}"))
         job.control = control
         return self.add_job(job)

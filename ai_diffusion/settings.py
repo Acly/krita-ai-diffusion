@@ -543,12 +543,12 @@ class Settings(QObject):
             self.server_mode = ServerMode.managed
 
     def save(self, path: Path | None = None):
-        path = self.default_path or path
+        path = path or self.default_path
         with open(path, "w") as file:
             file.write(json.dumps(self._values, default=encode_json, indent=4))
 
     def load(self, path: Path | None = None):
-        path = self.default_path or path
+        path = path or self.default_path
         self._migrate_legacy_settings(path)
         if not path.exists():
             self.save()  # create new file with defaults

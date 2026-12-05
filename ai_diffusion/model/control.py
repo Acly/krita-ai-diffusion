@@ -382,7 +382,7 @@ class ControlLayerList(QObject):
         self._layers.append(control)
         self.added.emit(control)
 
-    def _find_reference(self, layer: Layer, region: Region):
+    def _find_reference(self, layer: Layer, region: Region | RootRegion):
         refs = (c for c in self._layers if c.mode is ControlMode.reference)
         matches = (c for c in refs if c.layer_id == layer.id and c._region is region)
         return next(matches, None)

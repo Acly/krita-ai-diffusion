@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import builtins
 import json
 from collections.abc import Iterable
 from copy import copy
@@ -251,7 +252,7 @@ class Styles(QObject):
     changed = pyqtSignal()
     name_changed = pyqtSignal()
 
-    _list: list[Style]
+    _list: builtins.list[Style]
 
     @classmethod
     def list(cls):

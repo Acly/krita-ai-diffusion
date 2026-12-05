@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -310,7 +311,7 @@ def test_prepare_resolution_multiplier_max(multiplier, expected):
     assert r.extent.initial.width <= 640 and r.extent.desired == expected
 
 
-tile_layouts = {
+tile_layouts: dict[str, dict[str, Any]] = {
     "1024-512": {
         "extent": Extent(1024, 1024),
         "min_tile_size": 512,
@@ -377,7 +378,7 @@ tile_layouts = {
 
 
 @pytest.mark.parametrize("test_set", tile_layouts.keys())
-def test_tile_layout(test_set):
+def test_tile_layout(test_set: str):
     params = tile_layouts[test_set]
     layout = TileLayout(
         params["extent"], params["min_tile_size"], params["padding"], params.get("multiple", 8)

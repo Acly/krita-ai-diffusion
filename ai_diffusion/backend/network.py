@@ -263,9 +263,9 @@ class DownloadProgress(NamedTuple):
 
 
 class DownloadHelper:
-    _initial = 0
-    _total = 0
-    _received = 0
+    _initial = 0.0
+    _total = 0.0
+    _received = 0.0
     _time: datetime | None = None
 
     def __init__(self, resume_from: int = 0):

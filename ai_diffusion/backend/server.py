@@ -4,6 +4,7 @@ import asyncio
 import os
 import re
 import shutil
+import sys
 import time
 from collections.abc import Callable
 from enum import Enum
@@ -845,15 +846,17 @@ def remove_subdir(path: Path, *, origin: Path):
     assert path.is_dir() and path.is_relative_to(origin)
     errors = []
 
-    def handle_error(func, path, excinfo):
-        type, value, _traceback = excinfo
-        if type is FileNotFoundError:
+    def handle_error(func, path, error: BaseException):
+        if isinstance(error, FileNotFoundError):
             return
-        log.warning(f"Failed to remove {path}: [{type}] {value}")
-        errors.append(value)
+        log.warning(f"Failed to remove {path}: [{type(error)}] {error}")
+        errors.append(error)
 
     for i in range(3):
-        shutil.rmtree(path, onerror=handle_error)
+        if sys.version_info >= (3, 12):
+            shutil.rmtree(path, onexc=handle_error)
+        else:
+            shutil.rmtree(path, onerror=lambda func, path, exc: handle_error(func, path, exc[1]))
         if len(errors) == 0:
             return
         elif i == 2:

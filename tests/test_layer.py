@@ -182,8 +182,8 @@ def test_document_closed():
     active_changed = track(mgr.active_changed)
     changed = track(mgr.changed)
 
-    doc._active_node = None  # type: ignore[assignment]
-    doc._root = None  # type: ignore[assignment]
+    doc._active_node = None  # ty: ignore[missing-attribute]  simulate closing the mock document
+    doc._root = None  # ty: ignore[missing-attribute]
     assert mgr.active is active
     assert mgr.get_active() is None
     assert mgr.active is active
