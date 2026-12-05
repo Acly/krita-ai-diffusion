@@ -25,7 +25,7 @@ if not typing.TYPE_CHECKING:
 
     config = Config.from_env()
 else:
-    config: typing.Any = None  # type: ignore
+    config: typing.Any = None
 
 MANIFEST_FILE = image_dir / "manifest.txt"
 BASE_URL = "https://lfs.interstice.cloud"

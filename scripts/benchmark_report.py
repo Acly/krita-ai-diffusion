@@ -13,6 +13,7 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 from statistics import mean, median
+from typing import TypedDict
 
 import numpy as np
 from PIL import Image
@@ -93,11 +94,21 @@ def upscale_metrics(reference: Image.Image, result: Image.Image, border=4):
     return {"psnr_rgb": psnr, "ssim_y": ssim_sum / ((height - 10) * (width - 10))}
 
 
+class UpscaleSummary(TypedDict):
+    model: str
+    name: str
+    count: int
+    psnr_rgb: float
+    ssim_y: float
+    wall_seconds: float | None
+    server_seconds: float | None
+
+
 def upscale_summary(meta: dict):
     groups = defaultdict(list)
     for item in meta.values():
         groups[item["model"]].append(item)
-    rows = []
+    rows: list[UpscaleSummary] = []
     for model, items in groups.items():
         wall = [median(t["wall_seconds"] for t in i["timings"]) for i in items if i["timings"]]
         server = [median(t["server_seconds"] for t in i["timings"]) for i in items if i["timings"]]

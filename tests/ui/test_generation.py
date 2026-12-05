@@ -177,7 +177,7 @@ async def test_generate_button_label(workflows_dir: Path):
         assert not prompt_widget.thumbnail.mode_button.isEnabled()
         assert not prompt_widget.preset_slider.isEnabled()
         assert prompt_widget.thumbnail.focusPolicy() is Qt.FocusPolicy.NoFocus
-        QTest.mouseClick(prompt_widget.thumbnail, Qt.MouseButton.LeftButton)  # type: ignore
+        QTest.mouseClick(prompt_widget.thumbnail, Qt.MouseButton.LeftButton)
         assert controls.advanced_owner is None
         controls.toggle_advanced(prompt_widget)
         assert controls.advanced_owner is None
@@ -216,16 +216,16 @@ async def test_generate_button_label(workflows_dir: Path):
             (Qt.Key.Key_Up, 0),
             (Qt.Key.Key_Up, 0),
         ]:
-            QTest.keyClick(dialog.search, key)  # type: ignore
+            QTest.keyClick(dialog.search, key)
             assert dialog.items.currentIndex().row() == row
             assert dialog.search.hasFocus()
-        QTest.keyClicks(dialog.search, "DETAIL")  # type: ignore
+        QTest.keyClicks(dialog.search, "DETAIL")
         assert dialog._search_filter.rowCount() == 1
         assert dialog.search.text() == "DETAIL"
         assert dialog.search.hasFocus()
         dialog.grab()  # Paint the custom list delegate.
         assert not model.loras
-        QTest.keyClick(dialog.search, Qt.Key.Key_Return)  # type: ignore
+        QTest.keyClick(dialog.search, Qt.Key.Key_Return)
         assert len(model.loras) == 1
         lora_widget = controls._lora_widgets[0]
         assert lora_widget.strength == 0.65  # noqa
@@ -235,7 +235,7 @@ async def test_generate_button_label(workflows_dir: Path):
         first = controls._flow_layout.itemAt(0)
         assert first is not None and first.widget() is lora_widget
         assert controls._add_control_button.size() == controls._add_lora_button.size()
-        QTest.mouseClick(lora_widget.thumbnail, Qt.MouseButton.LeftButton)  # type: ignore
+        QTest.mouseClick(lora_widget.thumbnail, Qt.MouseButton.LeftButton)
         lora_panel = controls._advanced_panel
         assert isinstance(lora_panel, LoraAdvancedPanel)
         assert controls.advanced_owner is lora_widget

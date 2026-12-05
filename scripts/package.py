@@ -105,7 +105,7 @@ def build_package():
 
 
 async def publish_package(package_path: Path, target: str):
-    from service.pod.lib.environment import Config  # type: ignore
+    from service.pod.lib.environment import Config
 
     config = Config.from_env()
     service_url = os.environ.get("TEST_SERVICE_URL", "http://localhost:8787")

@@ -523,7 +523,7 @@ class Document(QObject):
         background._document = self
         background.pixelDataChanged.connect(self.pixelDataChanged)
         self._root._children = [background]
-        self._active_node: Node = background
+        self._active_node: Node | None = background
 
         # Initialise the background layer with a visible checkerboard.
         background.setPixelData(QByteArray(_make_checkerboard(width, height)), 0, 0, width, height)
@@ -563,7 +563,7 @@ class Document(QObject):
     def activeNode(self) -> Node | None:
         return self._active_node
 
-    def setActiveNode(self, node: Node) -> None:
+    def setActiveNode(self, node: Node | None) -> None:
         self._active_node = node
         self.activeNodeChanged.emit(node)
 

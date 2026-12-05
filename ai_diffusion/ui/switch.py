@@ -2,7 +2,7 @@
 from https://stackoverflow.com/a/51825815
 """
 
-from PyQt6.QtCore import QPropertyAnimation, QSize, Qt, pyqtProperty  # type: ignore
+from PyQt6.QtCore import QPropertyAnimation, QSize, Qt, pyqtProperty
 from PyQt6.QtGui import QPainter
 from PyQt6.QtWidgets import QAbstractButton, QSizePolicy
 
@@ -25,10 +25,10 @@ class SwitchWidget(QAbstractButton):
         self._offset = self._base_offset
 
     @pyqtProperty(int)
-    def offset(self):  # type: ignore
+    def offset(self):
         return self._offset
 
-    @offset.setter  # type: ignore
+    @offset.setter
     def offset(self, value):
         self._offset = value
         self.update()

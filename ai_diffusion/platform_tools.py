@@ -6,6 +6,7 @@ import sys
 import zipfile
 from logging import Logger
 from pathlib import Path
+from typing import Any
 
 is_windows = sys.platform.startswith("win")
 is_macos = sys.platform == "darwin"
@@ -31,9 +32,9 @@ async def create_process(
     pipe_stderr=False,
     is_job=False,
 ):
-    platform_args = {}
+    platform_args: dict[str, Any] = {}
     if is_windows:
-        platform_args["creationflags"] = subprocess.CREATE_NO_WINDOW  # type: ignore
+        platform_args["creationflags"] = subprocess.CREATE_NO_WINDOW
     if is_linux:
         platform_args["preexec_fn"] = set_pdeathsig
 

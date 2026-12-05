@@ -241,7 +241,7 @@ def test_upscale_benchmark(pytestconfig, qtapp, client):
         run = previous
         meta = json.loads((output_dir / "meta.json").read_text())
     save_upscale_metadata(output_dir / "run.json", run)
-    samples = []
+    samples: list[tuple[str, dict, Image]] = []
     for path in sorted((image_dir / "upscale").iterdir()):
         if path.suffix.lower() not in {".png", ".jpg", ".jpeg", ".webp"}:
             continue

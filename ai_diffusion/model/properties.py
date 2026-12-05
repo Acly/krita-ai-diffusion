@@ -47,7 +47,9 @@ class Property(Generic[T]):
         self.setter = setter
         self.persist = persist
 
-    def __get__(self, instance, owner) -> T: ...
+    def __get__(self, instance, owner) -> T:
+        raise NotImplementedError("Property must be replaced with PropertyImpl")
+
     def __set__(self, instance, value: T): ...
     def __delete__(self, instance): ...
 

@@ -43,8 +43,9 @@ def run(future):
 def stop():
     global _timer
     try:
-        _timer.stop()
-        _timer = None
+        if _timer is not None:
+            _timer.stop()
+            _timer = None
         _loop.stop()
         _loop.close()
     except Exception:  # noqa

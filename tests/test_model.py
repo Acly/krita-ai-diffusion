@@ -486,7 +486,10 @@ async def test_generate_batch(workflows_dir: Path):
         results = await _wait_for_enqueue(client, count=8)
         assert len(results) == 8
 
-        prompts = [r.conditioning.positive for r in results]  # type: ignore[union-attr]
+        prompts = []
+        for r in results:
+            assert r.conditioning is not None
+            prompts.append(r.conditioning.positive)
         assert all(p in ("apple", "banana") for p in prompts)
         # With seed=0 and the default batch_size both options are guaranteed to appear
         assert "apple" in prompts

@@ -27,7 +27,7 @@ class PluginError(Exception):
     pass
 
 
-def _get_user_data_dir():
+def _get_user_data_dir() -> Path:
     import krita
 
     if getattr(krita, "IS_MOCK", False):  # mock Krita used in tests
@@ -150,7 +150,13 @@ def base_type_match(a, b):
 
 def unique(seq: Sequence[T], key) -> list[T]:
     seen = set()
-    return [x for x in seq if (k := key(x)) not in seen and not seen.add(k)]
+    result = []
+    for x in seq:
+        k = key(x)
+        if k not in seen:
+            seen.add(k)
+            result.append(x)
+    return result
 
 
 def flatten(seq: Sequence[T | list[T]]) -> Generator[T, None, None]:

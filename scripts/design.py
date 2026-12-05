@@ -16,6 +16,7 @@ import threading
 import traceback
 from collections.abc import Generator
 from pathlib import Path
+from typing import TYPE_CHECKING, cast
 
 from PyQt6.QtCore import QByteArray, QObject, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QImage, QPixmap
@@ -40,8 +41,14 @@ sys.path.insert(0, str(root_dir))
 sys.path.insert(0, str(root_dir / "tests" / "mock"))
 
 
-import krita
 import uitest
+
+if TYPE_CHECKING:
+    from krita import Canvas as KritaCanvas
+
+    from tests.mock import krita
+else:
+    import krita
 
 from ai_diffusion import eventloop
 from ai_diffusion.model.connection import ConnectionState
@@ -151,18 +158,18 @@ class LayerListWidget(QGroupBox):
     def refresh(self, doc: "krita.Document | None") -> None:
         if self._doc is not None:
             try:
-                self._doc.nodesChanged.disconnect(self._on_nodes_changed)  # type: ignore[attr-defined]
+                self._doc.nodesChanged.disconnect(self._on_nodes_changed)
             except RuntimeError:
                 pass
             try:
-                self._doc.activeNodeChanged.disconnect(self._on_active_node_changed)  # type: ignore[attr-defined]
+                self._doc.activeNodeChanged.disconnect(self._on_active_node_changed)
             except RuntimeError:
                 pass
         self._doc = doc
         self._add_btn.setEnabled(doc is not None)
         if doc is not None:
-            doc.nodesChanged.connect(self._on_nodes_changed)  # type: ignore[attr-defined]
-            doc.activeNodeChanged.connect(self._on_active_node_changed)  # type: ignore[attr-defined]
+            doc.nodesChanged.connect(self._on_nodes_changed)
+            doc.activeNodeChanged.connect(self._on_active_node_changed)
         self._rebuild_list()
 
     def _rebuild_list(self) -> None:
@@ -213,7 +220,7 @@ class LayerListWidget(QGroupBox):
         active = self._doc.activeNode()
         if active is not None and active.uniqueId() == node.uniqueId():
             # Second click on the active layer → deactivate
-            self._doc.setActiveNode(None)  # type: ignore[arg-type]
+            self._doc.setActiveNode(None)
             self._list.clearSelection()
         else:
             self._doc.setActiveNode(node)
@@ -245,10 +252,10 @@ class ImagePreviewWidget(QGroupBox):
         self._doc = doc
         self._active_node = doc.activeNode() if doc is not None else None
         if doc is not None:
-            doc.pixelDataChanged.connect(self._update_image)  # type: ignore[attr-defined]
-            doc.activeNodeChanged.connect(self._on_active_node_changed)  # type: ignore[attr-defined]
+            doc.pixelDataChanged.connect(self._update_image)
+            doc.activeNodeChanged.connect(self._on_active_node_changed)
         if self._active_node is not None:
-            self._active_node.pixelDataChanged.connect(self._update_image)  # type: ignore[attr-defined]
+            self._active_node.pixelDataChanged.connect(self._update_image)
         self._update_image()
 
     # ------------------------------------------------------------------
@@ -256,28 +263,28 @@ class ImagePreviewWidget(QGroupBox):
     def _disconnect_all(self) -> None:
         if self._doc is not None:
             try:
-                self._doc.pixelDataChanged.disconnect(self._update_image)  # type: ignore[attr-defined]
+                self._doc.pixelDataChanged.disconnect(self._update_image)
             except RuntimeError:
                 pass
             try:
-                self._doc.activeNodeChanged.disconnect(self._on_active_node_changed)  # type: ignore[attr-defined]
+                self._doc.activeNodeChanged.disconnect(self._on_active_node_changed)
             except RuntimeError:
                 pass
         if self._active_node is not None:
             try:
-                self._active_node.pixelDataChanged.disconnect(self._update_image)  # type: ignore[attr-defined]
+                self._active_node.pixelDataChanged.disconnect(self._update_image)
             except RuntimeError:
                 pass
 
     def _on_active_node_changed(self, node: "krita.Node | None") -> None:
         if self._active_node is not None:
             try:
-                self._active_node.pixelDataChanged.disconnect(self._update_image)  # type: ignore[attr-defined]
+                self._active_node.pixelDataChanged.disconnect(self._update_image)
             except RuntimeError:
                 pass
         self._active_node = node
         if node is not None:
-            node.pixelDataChanged.connect(self._update_image)  # type: ignore[attr-defined]
+            node.pixelDataChanged.connect(self._update_image)
         self._update_image()
 
     def _update_image(self) -> None:
@@ -407,8 +414,8 @@ class ControlPane(QWidget):
         k = krita.Krita.instance()
         k.openDocument(f"mock-document-{self._doc_counter}.kra")
         canvas = krita.Canvas()
-        canvas._view = krita.View()  # type: ignore[attr-defined]
-        self._dock.canvasChanged(canvas)
+        canvas._view = krita.View()
+        self._dock.canvasChanged(cast("KritaCanvas", canvas))
         self._refresh()
 
     def _close_document(self):
@@ -417,7 +424,7 @@ class ControlPane(QWidget):
         if doc is not None:
             doc.close()
         canvas = krita.Canvas()  # canvas with no view → no active document
-        self._dock.canvasChanged(canvas)
+        self._dock.canvasChanged(cast("KritaCanvas", canvas))
         self._refresh()
 
     def _modify_pixels(self):
@@ -555,7 +562,7 @@ def main():
     args = parser.parse_args()
 
     app = QApplication(sys.argv)
-    app._error_handler = _ErrorHandler(app)  # type: ignore[attr-defined]  keep reference
+    _error_handler = _ErrorHandler(app)  # Keep the exception hook alive until the app exits.
 
     eventloop.setup()
     settings.load()
