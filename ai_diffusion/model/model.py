@@ -189,7 +189,8 @@ class DocumentModel(QObject, ObservableProperties):
         self._edit_style_connection = self.edit_style.changed.connect(
             self._handle_edit_style_changed
         )
-        self.edit_mode_changed.connect(self._update_active_style)
+        self._edit_style_active = False
+        self.edit_mode_changed.connect(self._on_edit_mode_changed)
 
         self.jobs.selection_changed.connect(self.update_preview)
         connection.state_changed.connect(self._init_on_connect)
@@ -1001,6 +1002,12 @@ class DocumentModel(QObject, ObservableProperties):
         self.edit_style_changed.emit(self.edit_style)
         self._update_active_style()
 
+    def _on_edit_mode_changed(self):
+        # Entering edit mode reuses the generation style if it can edit, so an
+        # edit style explicitly selected for a previous session no longer applies
+        self._edit_style_active = False
+        self._update_active_style()
+
     def _update_active_style(self):
         self.active_style_changed.emit(self.active_style)
 
@@ -1039,8 +1046,10 @@ class DocumentModel(QObject, ObservableProperties):
 
     @property
     def active_style(self):
-        style_arch = resolve_arch(self.style, self._connection.client_if_connected)
-        if self.edit_mode and not style_arch.supports_edit:
+        if self.edit_mode and (
+            self._edit_style_active
+            or not resolve_arch(self.style, self._connection.client_if_connected).supports_edit
+        ):
             return self.edit_style
         return self.style
 
@@ -1050,11 +1059,14 @@ class DocumentModel(QObject, ObservableProperties):
         if arch.is_edit:
             self.edit_style = style
             self.edit_mode = True
+            self._edit_style_active = True
         elif self.edit_mode and arch.supports_edit:
             self.edit_style = style
+            self._edit_style_active = True
         else:
             self.style = style
             self.edit_mode = False
+            self._edit_style_active = False
         self._update_active_style()
 
     def _track_style_usage(self, style: Style):
