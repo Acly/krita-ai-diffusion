@@ -25,7 +25,7 @@ psutil
 kornia>=0.7.1
 spandrel
 soundfile
-av
+av>=17.1.0
 
 # transitive dependencies
 stringzilla
