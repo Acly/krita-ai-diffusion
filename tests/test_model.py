@@ -734,7 +734,10 @@ async def test_apply_result(workflows_dir: Path, behavior: ApplyBehavior):
     async with _model_env(krita_doc, workflows_dir) as (model, _client):
         await asyncio.sleep(0)  # let _handle_messages task start before disconnect
         result = Image.create(_DOC_EXTENT, fill=_RED)
-        params = JobParams(bounds=_DOC_BOUNDS, name="diffusion", seed=7)
+        prompt = "diffusion\nwith\r\nmultiple\rlines"
+        params = JobParams(bounds=_DOC_BOUNDS, name=prompt, seed=7, metadata={"prompt": prompt})
+        assert params.name == "diffusion with multiple lines"
+        assert params.prompt == prompt
 
         model.apply_result(result, params, behavior=behavior)
 
@@ -745,6 +748,7 @@ async def test_apply_result(workflows_dir: Path, behavior: ApplyBehavior):
         if behavior in (ApplyBehavior.layer, ApplyBehavior.layer_active):
             # A completely new layer was added; the document grows by one.
             assert len(_paint_layers(model)) == 2
+            assert matches[0].name == "diffusion with multiple lines (7)"
         # For ApplyBehavior.replace, update_layer_image schedules the old layer for async
         # removal, so only the presence of the result content is asserted above.
 
@@ -877,7 +881,7 @@ async def test_apply_region_group(workflows_dir: Path):
         # ── job ──────────────────────────────────────────────────────────
         result = Image.create(_DOC_EXTENT, fill=_RED)
         job_regions = [
-            JobRegion(layer_id=layer1.id_string, prompt="region1", bounds=_DOC_BOUNDS),
+            JobRegion(layer_id=layer1.id_string, prompt="region\n1", bounds=_DOC_BOUNDS),
             JobRegion(layer_id=group.id_string, prompt="region2", bounds=_DOC_BOUNDS),
         ]
         job = _make_finished_job(model, [result], regions=job_regions)
@@ -901,6 +905,8 @@ async def test_apply_region_group(workflows_dir: Path):
         assert len(children1) == 2
         assert children1[-1] is not layer1  # result layer, not the original
         result1 = children1[-1]
+        assert result1.name == "region 1 (42)"
+        assert job_regions[0].prompt == "region\n1"
 
         # region1 must now be linked to the new group (not the ungrouped layer1).
         assert region1.is_linked(new_group)
