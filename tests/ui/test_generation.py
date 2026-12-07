@@ -290,19 +290,19 @@ async def test_generate_button_label(workflows_dir: Path):
             assert layout is not None
             return layout.count()
 
-        assert minimized_header_size() == 3
-        control.region = None
-        assert minimized_header_size() == 2
-        control.region = region
-        assert minimized_header_size() == 3
-        control.mode = ControlMode.depth
-        assert minimized_header_size() == 2
-        control.mode = ControlMode.reference
-        assert minimized_header_size() == 3
-        other_control = model.control.emplace(region)
         assert minimized_header_size() == 4
-        model.control.remove(other_control)
+        control.region = None
         assert minimized_header_size() == 3
+        control.region = region
+        assert minimized_header_size() == 4
+        control.mode = ControlMode.depth
+        assert minimized_header_size() == 3
+        control.mode = ControlMode.reference
+        assert minimized_header_size() == 4
+        other_control = model.control.emplace(region)
+        assert minimized_header_size() == 5
+        model.control.remove(other_control)
+        assert minimized_header_size() == 4
         model.regions.active = region
         assert [w.control for w in controls._widgets] == [control]
         region.remove()

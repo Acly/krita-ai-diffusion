@@ -71,7 +71,14 @@ from .custom_workflow import (
 )
 from .jobs import Job, JobKind, JobParams, JobQueue, JobRegion, JobState
 from .properties import ObservableProperties, Property
-from .region import Region, RegionLink, RootRegion, get_region_inpaint_mask, process_regions
+from .region import (
+    MaskSource,
+    Region,
+    RegionLink,
+    RootRegion,
+    get_region_inpaint_mask,
+    process_regions,
+)
 
 
 class QueueMode(Enum):
@@ -90,12 +97,6 @@ class Workspace(Enum):
 class ProgressKind(Enum):
     generation = 0
     upload = 1
-
-
-class MaskSource(Enum):
-    none = 0
-    selection = 1
-    region = 2
 
 
 class ErrorKind(Enum):

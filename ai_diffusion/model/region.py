@@ -17,6 +17,12 @@ from .jobs import JobRegion
 from .properties import ObservableProperties, Property
 
 
+class MaskSource(Enum):
+    none = 0
+    selection = 1
+    region = 2
+
+
 class RegionLink(Enum):
     direct = 0  # layer is directly linked to a region
     indirect = 1  # layer is in a group which is linked to a region
@@ -149,6 +155,10 @@ class Region(QObject, ObservableProperties):
     @property
     def root(self):
         return self._parent
+
+    @property
+    def is_supported(self):
+        return self._parent.is_supported
 
     @property
     def siblings(self):
@@ -395,6 +405,11 @@ class RootRegion(QObject, ObservableProperties):
     @property
     def layers(self):
         return self._model.layers
+
+    @property
+    def is_supported(self):
+        m = self._model
+        return m.arch.supports_regions or m.mask_source is MaskSource.region
 
     async def translate_prompt(self, client: Client):
         if positive := self.positive:

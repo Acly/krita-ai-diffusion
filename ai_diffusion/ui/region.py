@@ -30,6 +30,27 @@ from .settings import settings
 from .widget import ElidedLabel, TextPromptWidget
 
 
+def _update_region_warning(label: QLabel, region: RootRegion | Region | None):
+    if isinstance(region, Region) and not region.is_supported:
+        label.setToolTip(
+            _(
+                "Selected model architecture '{arch}' does not support generating images with multiple regions.\n"
+                "Set the Target to 'Region' to generate a single region, or choose a different model."
+            ).format(arch=root.active_model.arch.value)
+        )
+        label.setVisible(True)
+    else:
+        label.setVisible(False)
+
+
+def _region_warning(parent: QWidget):
+    label = QLabel(parent)
+    size = parent.fontMetrics().height()
+    label.setPixmap(theme.icon("warning").pixmap(size, size))
+    label.setVisible(False)
+    return label
+
+
 class InactiveRegionWidget(QFrame):
     activated = pyqtSignal(Region)
 
@@ -62,7 +83,12 @@ class InactiveRegionWidget(QFrame):
         layout.setContentsMargins(0, 0, 5, 0)
         layout.addWidget(thumbnail, alignment=Qt.AlignmentFlag.AlignTop)
         layout.addWidget(self._prompt, 1)
+        self._region_warning = _region_warning(self)
+        layout.addWidget(self._region_warning)
         self.setLayout(layout)
+        if isinstance(region, Region):
+            region.root._model.active_style_changed.connect(self._update_region_warning)
+        self._update_region_warning()
 
         icon_size = int(1.2 * self.fontMetrics().height())
         for control in controls:
@@ -70,6 +96,9 @@ class InactiveRegionWidget(QFrame):
             label.setPixmap(theme.icon(f"control-{control.mode.name}").pixmap(icon_size, icon_size))
             label.setToolTip(f"{control.mode.text}: {control.layer.name}")
             layout.addWidget(label)
+
+    def _update_region_warning(self):
+        _update_region_warning(self._region_warning, self.region)
 
     def mousePressEvent(self, a0: QMouseEvent | None) -> None:
         self.activated.emit(self.region)
@@ -105,6 +134,8 @@ class ActiveRegionWidget(QFrame):
         self._header_label = ElidedLabel(parent=self)
         self._header_label.setStyleSheet(f"font-style: italic; color: {theme.grey};")
 
+        self._region_warning = _region_warning(self)
+
         self._link_button = QToolButton(self)
         self._link_button.setIcon(theme.icon("link"))
         self._link_button.setAutoRaise(True)
@@ -120,6 +151,7 @@ class ActiveRegionWidget(QFrame):
         header_layout.addWidget(self._header_icon)
         header_layout.addSpacing(5)
         header_layout.addWidget(self._header_label, 1)
+        header_layout.addWidget(self._region_warning)
         header_layout.addWidget(self._link_button)
         header_layout.addWidget(self._remove_button)
 
@@ -243,7 +275,10 @@ class ActiveRegionWidget(QFrame):
             self._root._model.translation_enabled_changed.connect(self._update_language),
             self._root._model.edit_mode_changed.connect(self._update_prompt_widgets),
             self._root._model.workspace_changed.connect(self._update_prompt_widgets),
+            self._root._model.active_style_changed.connect(self._update_region_warning),
+            self._root._model.mask_source_changed.connect(self._update_region_warning),
         ]
+        self._update_region_warning()
         self._update_header()
         self._update_links()
         self._update_language()
@@ -253,6 +288,9 @@ class ActiveRegionWidget(QFrame):
         self._remove_button.setVisible(not is_root_region)
         self.positive.setVisible(region is not None)
         self._no_region.setVisible(region is None)
+
+    def _update_region_warning(self):
+        _update_region_warning(self._region_warning, self.region)
 
     def set_focus_color(self, color: str):
         self._style_focus = f"QFrame#ActiveRegionWidget {{ background-color: {theme.base}; border: 1px solid {color}; }}"
