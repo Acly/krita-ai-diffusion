@@ -13,7 +13,7 @@ from typing import Any, NamedTuple
 version = "2.0.0"
 
 comfy_url = "https://github.com/comfyanonymous/ComfyUI"
-comfy_version = "9e7bef501473f86a55fa6a2a6b8eb651e0f1ceac"
+comfy_version = "237920dcce5b5c100e91789f9058c486ceeb60cc"
 
 
 class CustomNode(NamedTuple):
