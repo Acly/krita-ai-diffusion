@@ -1,0 +1,47 @@
+{
+  "1": {
+    "inputs": {
+      "x": [
+        "2",
+        2
+      ],
+      "y": [
+        "2",
+        3
+      ],
+      "name": "",
+      "batch_mode": "default",
+      "resize_canvas": false,
+      "images": [
+        "3",
+        0
+      ]
+    },
+    "class_type": "ETN_KritaOutput",
+    "_meta": {
+      "title": "Krita Output"
+    }
+  },
+  "2": {
+    "inputs": {
+      "context": "automatic",
+      "padding": 0
+    },
+    "class_type": "ETN_KritaSelection",
+    "_meta": {
+      "title": "Krita Selection"
+    }
+  },
+  "3": {
+    "inputs": {
+      "mask": [
+        "2",
+        0
+      ]
+    },
+    "class_type": "MaskToImage",
+    "_meta": {
+      "title": "Convert Mask to Image"
+    }
+  }
+}
