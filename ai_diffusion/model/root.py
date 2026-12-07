@@ -106,7 +106,7 @@ class Root(QObject):
         return self._auto_update
 
     @property
-    def active_model(self):
+    def active_model(self) -> DocumentModel:
         if model := self.model_for_active_document():
             return model
         return self._null_model
