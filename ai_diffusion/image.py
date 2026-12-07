@@ -106,7 +106,7 @@ class Extent(NamedTuple):
     def __sub__(self, other: Extent):
         return Extent(self.width - other.width, self.height - other.height)
 
-    def __mul__(self, scale: float | SupportsIndex):
+    def __mul__(self, scale: float | SupportsIndex) -> Extent:
         if isinstance(scale, (float, int)):
             return Extent(round(self.width * scale), round(self.height * scale))
         raise NotImplementedError()
