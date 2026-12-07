@@ -278,11 +278,11 @@ class _ResizeJob(QRunnable):
                 self.maximum,
             )
             self.image_data = QByteArray()
-            self.mask_data = None
+            self.mask = None
             self.signals.finished.emit(self.request, preview, original_mask)
         except Exception as error:
             self.image_data = QByteArray()
-            self.mask_data = None
+            self.mask = None
             self.signals.failed.emit(self.request, error)
 
 
@@ -331,6 +331,7 @@ class ContextWidget(ContextPreview):
             model.layers.changed.connect(self._layers_changed),
             model.document.selection_bounds_changed.connect(self._selection_update_requested),
             model.regions.active_changed.connect(self._target_changed),
+            model.regions.active_layer_changed.connect(self._target_changed),
         ]
         self.refresh()
 
@@ -398,7 +399,7 @@ class ContextWidget(ContextPreview):
             self._resize_running = (job, context)
             self._resize_pool.start(job)
         except Exception as error:
-            log.warning(f"Failed to update context preview: {error}")
+            log.warning("Failed to update context preview: %r", error, exc_info=True)
             self._ignores_canvas = False
             self._has_mask = False
             self._pixmap = QPixmap()
@@ -421,10 +422,14 @@ class ContextWidget(ContextPreview):
             self._popup.sync()
             self._popup.resize_preview()
 
-    def _resize_failed(self, request: int, error: object):
+    def _resize_failed(self, request: int, error: Exception):
         context = self._complete_resize(request)
         if context is not None:
-            log.warning(f"Failed to resize context preview: {error}")
+            log.warning(
+                "Failed to resize context preview: %r",
+                error,
+                exc_info=(type(error), error, error.__traceback__),
+            )
             self._schedule_pending_refresh()
 
     def _complete_resize(self, request: int):
@@ -551,7 +556,7 @@ def _resize_preview_bytes(
 
     original_mask = None
     if mask:
-        mask_source = mask.load_bytes()
+        mask_source = mask.image
         scale_x = extent.width / image_extent.width
         scale_y = extent.height / image_extent.height
         target = Bounds.scale(mask.bounds, (scale_x, scale_y))
