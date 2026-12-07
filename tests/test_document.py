@@ -87,7 +87,7 @@ async def test_selection_bounds_changed():
 
     sel = Selection()
     sel.setPixelData(QByteArray(bytes(100 * 80)), 10, 20, 100, 80)
-    kd._doc._selection = sel  # type: ignore[attr-defined]
+    kd._doc.setSelection(sel)
 
     # The poller fires every 20 ms; wait up to ~300 ms for the signal.
     for _ in range(15):
@@ -109,7 +109,7 @@ async def test_current_time_changed():
     received: list[bool] = []
     kd.current_time_changed.connect(lambda: received.append(True))
 
-    kd._doc._current_time = 7  # type: ignore[attr-defined]
+    kd._doc.setCurrentTime(7)
 
     # The poller fires every 20 ms; wait up to ~300 ms for the signal.
     for _ in range(15):

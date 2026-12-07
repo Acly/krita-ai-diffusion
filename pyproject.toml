@@ -34,6 +34,7 @@ python-version = "3.12"
 extra-paths = ["scripts/typeshed"]
 
 [tool.ty.analysis]
+return-type-inference = "always"
 # Optional private repository, unavailable in public CI checkouts.
 allowed-unresolved-imports = ["service.pod.lib.environment"]
 

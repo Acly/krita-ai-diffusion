@@ -642,6 +642,9 @@ class Document(QObject):
     def currentTime(self) -> int:
         return self._current_time
 
+    def setCurrentTime(self, time: int) -> None:
+        self._current_time = time
+
     def playBackStartTime(self) -> int:
         return self._playback_start
 

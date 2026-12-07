@@ -1431,7 +1431,7 @@ class ComfyObjectInfo:
         return node.get("output_name", [])
 
 
-def _convert_ui_workflow(w: dict, node_inputs: ComfyObjectInfo):
+def _convert_ui_workflow(w: dict, node_inputs: ComfyObjectInfo) -> dict:
     version = w.get("version")
     nodes = w.get("nodes")
     links = w.get("links")
