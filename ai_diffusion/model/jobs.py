@@ -70,6 +70,9 @@ class JobParams:
     resize_canvas: bool = False
     result_count: int = 1
 
+    def __post_init__(self):
+        self.set_name(self.name)
+
     @staticmethod
     def from_dict(data: dict[str, Any]):
         data["bounds"] = Bounds(*data["bounds"])
@@ -91,6 +94,9 @@ class JobParams:
             return a is b
         field_names = (f.name for f in fields(cls) if f.name != "seed")
         return all(getattr(a, name) == getattr(b, name) for name in field_names)
+
+    def set_name(self, prompt_str: str):
+        self.name = " ".join(prompt_str.splitlines())
 
     def set_style(self, style: Style, checkpoint: str):
         self.metadata["style"] = style.filename
