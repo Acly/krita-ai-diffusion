@@ -3,6 +3,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from PyQt6.QtGui import QImage
 
 from ai_diffusion.backend import workflow
 from ai_diffusion.backend.api import (
@@ -1060,6 +1061,27 @@ def test_custom_workflow(qtapp, local_client: Client):
     assert job.images is not None
     job.images.initial_image = Image.create(Extent(512, 512))
     run_and_save(qtapp, local_client, job, "test_custom_workflow")
+
+
+def test_custom_workflow_selection(qtapp, local_client: Client):
+    workflow_json = test_dir / "data" / "workflow-custom-selection.json"
+    workflow_dict = json.loads(workflow_json.read_text())
+    workflow_graph = ComfyWorkflow.import_graph(workflow_dict, local_client.models.node_inputs)
+    params = {}
+    images = ImageInput.from_extent(Extent(512, 512))
+    images.initial_image = Image.create(Extent(512, 512))
+    images.hires_mask = Mask.rectangle(Bounds(64, 64, 128, 32), Bounds(32, 32, 256, 256)).to_image()
+    job = WorkflowInput(
+        WorkflowKind.custom,
+        images=images,
+        sampling=SamplingInput("custom", "custom", 1, 1000, seed=1234),
+        inpaint=InpaintParams(InpaintMode.fill, Bounds(0, 0, 512, 512)),
+        custom_workflow=CustomWorkflowInput(workflow_graph.root, params),
+    )
+    assert job.images is not None
+    result = run_and_save(qtapp, local_client, job, "test_custom_workflow_selection")
+    expected = Image(images.hires_mask._qimage.convertedTo(QImage.Format.Format_ARGB32))
+    assert Image.compare(result, expected) < 0.001
 
 
 # def test_reproduce(qtapp, client: Client):
