@@ -426,7 +426,6 @@ class Server:
 
             # Clean up temporary directory
             safe_remove_dir(upgrade_dir)
-            info(message=f"Finished upgrade to {resources.version}")
         except Exception as e:
             log.error(f"Error during upgrade: {e!s}")
             raise RuntimeError(
@@ -435,6 +434,10 @@ class Server:
                 + _("Some models remain in")
                 + f" {upgrade_comfy_dir}"
             )
+
+        required_models = [m.id.string for m in resources.required_models if m.arch is Arch.all]
+        await self.download(required_models, callback)
+        info(message=f"Finished upgrade to {resources.version}")
 
     async def start(self, port: int | None = None):
         last_line = ""
