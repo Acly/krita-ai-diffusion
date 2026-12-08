@@ -7,7 +7,7 @@ import pytest
 from krita import Krita
 from PyQt6.QtCore import QAbstractAnimation, QEvent, QPoint, QPointF, Qt
 from PyQt6.QtGui import QColor, QKeyEvent, QWheelEvent
-from PyQt6.QtWidgets import QApplication
+from PyQt6.QtWidgets import QApplication, QDialog
 
 from ai_diffusion.backend.api import InpaintMode, WorkflowKind
 from ai_diffusion.document import KritaDocument
@@ -174,8 +174,19 @@ async def test_preview_reel(workflows_dir: Path):
         model.jobs.notify_used("job-2", 0)
         assert [it.job.id for it in reel._items].count("job-2") == 1
 
-        # hover a result item: becomes active and sets the canvas preview selection
+        # A non-modal dialog must prevent hover from changing the canvas preview.
         index = next(i for i, it in enumerate(reel._items) if it.job.id == "job-2")
+        dialog = QDialog()
+        try:
+            dialog.show()
+            assert not dialog.isModal()
+            reel._update_hover(reel._item_rect(index).center())
+            assert reel._active is None
+            assert model.jobs.selection == []
+        finally:
+            dialog.hide()
+
+        # hover a result item: becomes active and sets the canvas preview selection
         reel._update_hover(reel._item_rect(index).center())
         assert reel._active is reel._items[index]
         assert model.jobs.selection == [JobQueue.Item("job-2", 0)]
@@ -192,6 +203,17 @@ async def test_preview_reel(workflows_dir: Path):
         assert reel._item_at(gap) is None  # really in a gap
         assert reel._active is reel._items[index]
         assert model.jobs.selection == [JobQueue.Item("job-2", 0)]
+
+        # Opening a dialog also prevents clearing an existing canvas preview on leave.
+        try:
+            dialog.show()
+            reel._update_hover(reel._item_rect(0).center())
+            reel.leaveEvent(None)
+            _key(reel, Qt.Key.Key_Space)
+            assert reel._active is reel._items[index]
+            assert model.jobs.selection == [JobQueue.Item("job-2", 0)]
+        finally:
+            dialog.hide()
 
         # placeholders cannot be active; leaving the widget hides the preview
         reel._update_hover(reel._item_rect(0).center())

@@ -46,6 +46,8 @@ from PyQt6.QtGui import (
     QWheelEvent,
 )
 from PyQt6.QtWidgets import (
+    QApplication,
+    QDialog,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -1326,8 +1328,12 @@ class PreviewReel(QWidget):
 
     # -- active item / preview -----------------------------------------------
 
+    def _has_open_dialog(self):
+        # Krita's filter dialogs are non-modal, but canvas changes can commit and close them.
+        return any(isinstance(w, QDialog) and w.isVisible() for w in QApplication.topLevelWidgets())
+
     def _set_active(self, item: PreviewReelItem | None):
-        if item is self._active:
+        if self._has_open_dialog() or item is self._active:
             return
         self._active = item
         if item is not None:
@@ -1346,6 +1352,8 @@ class PreviewReel(QWidget):
         self.update()
 
     def _update_hover(self, pos: QPoint):
+        if self._has_open_dialog():
+            return
         item = self._item_at(pos, self._hover_offset)
         if item is None:
             return  # keep the previous item active between items to avoid flicker
