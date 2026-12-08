@@ -983,5 +983,203 @@
     "manifests": [
       "scripts/docker/requirements.txt"
     ]
+  },
+  {
+    "id": "GHSA-c7vg-7rqj-fjhq",
+    "package": "filelock",
+    "affected": "< 4.3.0",
+    "manifests": [
+      "ai_diffusion/backend/requirements/linux-cpu.txt",
+      "ai_diffusion/backend/requirements/linux-cuda.txt",
+      "ai_diffusion/backend/requirements/linux-cuda126.txt",
+      "ai_diffusion/backend/requirements/linux-rocm.txt",
+      "ai_diffusion/backend/requirements/linux-xpu.txt",
+      "ai_diffusion/backend/requirements/macos-cpu.txt",
+      "ai_diffusion/backend/requirements/macos-mps.txt",
+      "ai_diffusion/backend/requirements/security.in",
+      "ai_diffusion/backend/requirements/windows-cpu.txt",
+      "ai_diffusion/backend/requirements/windows-cuda.txt",
+      "ai_diffusion/backend/requirements/windows-cuda126.txt",
+      "ai_diffusion/backend/requirements/windows-rocm.txt",
+      "ai_diffusion/backend/requirements/windows-xpu.txt",
+      "ai_diffusion/backend/server_requirements.txt",
+      "scripts/docker/requirements.txt"
+    ]
+  },
+  {
+    "id": "GHSA-cx2x-xp53-fq3w",
+    "package": "filelock",
+    "affected": "< 4.3.0",
+    "manifests": [
+      "ai_diffusion/backend/requirements/linux-cpu.txt",
+      "ai_diffusion/backend/requirements/linux-cuda.txt",
+      "ai_diffusion/backend/requirements/linux-cuda126.txt",
+      "ai_diffusion/backend/requirements/linux-rocm.txt",
+      "ai_diffusion/backend/requirements/linux-xpu.txt",
+      "ai_diffusion/backend/requirements/macos-cpu.txt",
+      "ai_diffusion/backend/requirements/macos-mps.txt",
+      "ai_diffusion/backend/requirements/security.in",
+      "ai_diffusion/backend/requirements/windows-cpu.txt",
+      "ai_diffusion/backend/requirements/windows-cuda.txt",
+      "ai_diffusion/backend/requirements/windows-cuda126.txt",
+      "ai_diffusion/backend/requirements/windows-rocm.txt",
+      "ai_diffusion/backend/requirements/windows-xpu.txt",
+      "ai_diffusion/backend/server_requirements.txt",
+      "scripts/docker/requirements.txt"
+    ]
+  },
+  {
+    "id": "GHSA-jcf5-mpj4-xfg8",
+    "package": "filelock",
+    "affected": ">= 4.2.1, <= 4.2.12",
+    "manifests": [
+      "ai_diffusion/backend/requirements/linux-cpu.txt",
+      "ai_diffusion/backend/requirements/linux-cuda.txt",
+      "ai_diffusion/backend/requirements/linux-cuda126.txt",
+      "ai_diffusion/backend/requirements/linux-rocm.txt",
+      "ai_diffusion/backend/requirements/linux-xpu.txt",
+      "ai_diffusion/backend/requirements/macos-cpu.txt",
+      "ai_diffusion/backend/requirements/macos-mps.txt",
+      "ai_diffusion/backend/requirements/security.in",
+      "ai_diffusion/backend/requirements/windows-cpu.txt",
+      "ai_diffusion/backend/requirements/windows-cuda.txt",
+      "ai_diffusion/backend/requirements/windows-cuda126.txt",
+      "ai_diffusion/backend/requirements/windows-rocm.txt",
+      "ai_diffusion/backend/requirements/windows-xpu.txt",
+      "ai_diffusion/backend/server_requirements.txt",
+      "scripts/docker/requirements.txt"
+    ]
+  },
+  {
+    "id": "GHSA-69rv-9gxw-r2jh",
+    "package": "filelock",
+    "affected": ">= 4.2.1, <= 4.2.12",
+    "manifests": [
+      "ai_diffusion/backend/requirements/linux-cpu.txt",
+      "ai_diffusion/backend/requirements/linux-cuda.txt",
+      "ai_diffusion/backend/requirements/linux-cuda126.txt",
+      "ai_diffusion/backend/requirements/linux-rocm.txt",
+      "ai_diffusion/backend/requirements/linux-xpu.txt",
+      "ai_diffusion/backend/requirements/macos-cpu.txt",
+      "ai_diffusion/backend/requirements/macos-mps.txt",
+      "ai_diffusion/backend/requirements/security.in",
+      "ai_diffusion/backend/requirements/windows-cpu.txt",
+      "ai_diffusion/backend/requirements/windows-cuda.txt",
+      "ai_diffusion/backend/requirements/windows-cuda126.txt",
+      "ai_diffusion/backend/requirements/windows-rocm.txt",
+      "ai_diffusion/backend/requirements/windows-xpu.txt",
+      "ai_diffusion/backend/server_requirements.txt",
+      "scripts/docker/requirements.txt"
+    ]
+  },
+  {
+    "id": "GHSA-gvhc-qmqx-22pq",
+    "package": "filelock",
+    "affected": ">= 4.2.1, <= 4.2.12",
+    "manifests": [
+      "ai_diffusion/backend/requirements/linux-cpu.txt",
+      "ai_diffusion/backend/requirements/linux-cuda.txt",
+      "ai_diffusion/backend/requirements/linux-cuda126.txt",
+      "ai_diffusion/backend/requirements/linux-rocm.txt",
+      "ai_diffusion/backend/requirements/linux-xpu.txt",
+      "ai_diffusion/backend/requirements/macos-cpu.txt",
+      "ai_diffusion/backend/requirements/macos-mps.txt",
+      "ai_diffusion/backend/requirements/security.in",
+      "ai_diffusion/backend/requirements/windows-cpu.txt",
+      "ai_diffusion/backend/requirements/windows-cuda.txt",
+      "ai_diffusion/backend/requirements/windows-cuda126.txt",
+      "ai_diffusion/backend/requirements/windows-rocm.txt",
+      "ai_diffusion/backend/requirements/windows-xpu.txt",
+      "ai_diffusion/backend/server_requirements.txt",
+      "scripts/docker/requirements.txt"
+    ]
+  },
+  {
+    "id": "GHSA-f65c-c2qh-wf3m",
+    "package": "filelock",
+    "affected": "< 4.3.0",
+    "manifests": [
+      "ai_diffusion/backend/requirements/linux-cpu.txt",
+      "ai_diffusion/backend/requirements/linux-cuda.txt",
+      "ai_diffusion/backend/requirements/linux-cuda126.txt",
+      "ai_diffusion/backend/requirements/linux-rocm.txt",
+      "ai_diffusion/backend/requirements/linux-xpu.txt",
+      "ai_diffusion/backend/requirements/macos-cpu.txt",
+      "ai_diffusion/backend/requirements/macos-mps.txt",
+      "ai_diffusion/backend/requirements/security.in",
+      "ai_diffusion/backend/requirements/windows-cpu.txt",
+      "ai_diffusion/backend/requirements/windows-cuda.txt",
+      "ai_diffusion/backend/requirements/windows-cuda126.txt",
+      "ai_diffusion/backend/requirements/windows-rocm.txt",
+      "ai_diffusion/backend/requirements/windows-xpu.txt",
+      "ai_diffusion/backend/server_requirements.txt",
+      "scripts/docker/requirements.txt"
+    ]
+  },
+  {
+    "id": "GHSA-qg3h-xpfc-449f",
+    "package": "filelock",
+    "affected": "< 4.3.0",
+    "manifests": [
+      "ai_diffusion/backend/requirements/linux-cpu.txt",
+      "ai_diffusion/backend/requirements/linux-cuda.txt",
+      "ai_diffusion/backend/requirements/linux-cuda126.txt",
+      "ai_diffusion/backend/requirements/linux-rocm.txt",
+      "ai_diffusion/backend/requirements/linux-xpu.txt",
+      "ai_diffusion/backend/requirements/macos-cpu.txt",
+      "ai_diffusion/backend/requirements/macos-mps.txt",
+      "ai_diffusion/backend/requirements/security.in",
+      "ai_diffusion/backend/requirements/windows-cpu.txt",
+      "ai_diffusion/backend/requirements/windows-cuda.txt",
+      "ai_diffusion/backend/requirements/windows-cuda126.txt",
+      "ai_diffusion/backend/requirements/windows-rocm.txt",
+      "ai_diffusion/backend/requirements/windows-xpu.txt",
+      "ai_diffusion/backend/server_requirements.txt",
+      "scripts/docker/requirements.txt"
+    ]
+  },
+  {
+    "id": "GHSA-57mc-wxv7-332q",
+    "package": "filelock",
+    "affected": "< 4.3.0",
+    "manifests": [
+      "ai_diffusion/backend/requirements/linux-cpu.txt",
+      "ai_diffusion/backend/requirements/linux-cuda.txt",
+      "ai_diffusion/backend/requirements/linux-cuda126.txt",
+      "ai_diffusion/backend/requirements/linux-rocm.txt",
+      "ai_diffusion/backend/requirements/linux-xpu.txt",
+      "ai_diffusion/backend/requirements/macos-cpu.txt",
+      "ai_diffusion/backend/requirements/macos-mps.txt",
+      "ai_diffusion/backend/requirements/security.in",
+      "ai_diffusion/backend/requirements/windows-cpu.txt",
+      "ai_diffusion/backend/requirements/windows-cuda.txt",
+      "ai_diffusion/backend/requirements/windows-cuda126.txt",
+      "ai_diffusion/backend/requirements/windows-rocm.txt",
+      "ai_diffusion/backend/requirements/windows-xpu.txt",
+      "ai_diffusion/backend/server_requirements.txt",
+      "scripts/docker/requirements.txt"
+    ]
+  },
+  {
+    "id": "GHSA-386w-3w6q-9c53",
+    "package": "filelock",
+    "affected": ">= 3.13.2, <= 4.2.11",
+    "manifests": [
+      "ai_diffusion/backend/requirements/linux-cpu.txt",
+      "ai_diffusion/backend/requirements/linux-cuda.txt",
+      "ai_diffusion/backend/requirements/linux-cuda126.txt",
+      "ai_diffusion/backend/requirements/linux-rocm.txt",
+      "ai_diffusion/backend/requirements/linux-xpu.txt",
+      "ai_diffusion/backend/requirements/macos-cpu.txt",
+      "ai_diffusion/backend/requirements/macos-mps.txt",
+      "ai_diffusion/backend/requirements/security.in",
+      "ai_diffusion/backend/requirements/windows-cpu.txt",
+      "ai_diffusion/backend/requirements/windows-cuda.txt",
+      "ai_diffusion/backend/requirements/windows-cuda126.txt",
+      "ai_diffusion/backend/requirements/windows-rocm.txt",
+      "ai_diffusion/backend/requirements/windows-xpu.txt",
+      "ai_diffusion/backend/server_requirements.txt",
+      "scripts/docker/requirements.txt"
+    ]
   }
 ]

@@ -154,7 +154,7 @@ einops==0.8.2
     #   spandrel
 embreex==4.4.0
     # via -r scripts/docker/requirements.txt
-filelock==4.2.1
+filelock==4.3.0
     # via
     #   -c ai_diffusion/backend/requirements/security.in
     #   -r scripts/docker/requirements.txt

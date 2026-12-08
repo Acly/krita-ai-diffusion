@@ -87,7 +87,7 @@ einops==0.8.2
     # via
     #   -r ai_diffusion/backend/requirements/macos-mps.txt
     #   spandrel
-filelock==4.2.1
+filelock==4.3.0
     # via
     #   -c ai_diffusion/backend/requirements/security.in
     #   -r ai_diffusion/backend/requirements/macos-mps.txt
