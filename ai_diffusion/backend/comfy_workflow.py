@@ -667,6 +667,16 @@ class ComfyWorkflow:
     def reference_latent(self, conditioning: Output, latent: Output):
         return self.add("ReferenceLatent", 1, conditioning=conditioning, latent=latent)
 
+    def patch_krea2_inpaint(self, model: Output):
+        return self.add("INPAINT_Krea2InpaintModelPatch", 1, model=model, kv_cache=True)
+
+    def text_encode_krea2_inpaint(
+        self, clip: Output, vae: Output, image: Output, prompt: str | Output
+    ):
+        return self.add(
+            "INPAINT_TextEncodeKrea2Inpaint", 1, clip=clip, vae=vae, image=image, prompt=prompt
+        )
+
     def text_encode_qwen_image_edit(
         self, clip: Output, vae: Output | None, image: Output, prompt: str | Output
     ):

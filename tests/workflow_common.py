@@ -92,6 +92,10 @@ def default_style(client: Client, arch=Arch.sd15):
         style.sampler = "Flux - Euler simple"
         style.cfg_scale = 3.5
         style.sampler_steps = 20
+    if arch is Arch.krea2:
+        style.sampler = "Flux - Euler simple"
+        style.cfg_scale = 1.0
+        style.sampler_steps = 8
     return style
 
 
