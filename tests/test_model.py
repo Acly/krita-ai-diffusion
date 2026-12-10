@@ -183,14 +183,12 @@ async def test_select_style(
         assert model.edit_mode == selects_edit
         assert not client.models.arch_of(model.style.checkpoints[0]).is_edit
         assert client.models.arch_of(model.edit_style.checkpoints[0]).supports_edit
-        expected = (
-            model.edit_style if selects_edit and not generation_arch.supports_edit else model.style
-        )
-        assert model.active_style is expected
-        assert active_changes[-1] is expected
+        assert model.active_style is selected
+        assert active_changes[-1] is selected
 
         generation, edit = model.style, model.edit_style
         assert model.can_toggle_edit
+        model.edit_mode = False
         for enabled in (True, False, True):
             model.edit_mode = enabled
             assert model.style is generation
