@@ -532,6 +532,13 @@ def encode_prompt(
             negative = cond.negative.prepare(w) if cond.negative else ""
             prompt = w.text_encode_qwen2(clip.model, vae, ref_images, positive, negative)
             return prompt, None  # note: latent returned by this node is always noise/empty
+        elif arch is Arch.krea2 and any(c.mode is ControlMode.inpaint for c in cond.all_control):
+            assert image is not None, "Krea 2 inpaint requires a pre-filled image"
+            positive = w.text_encode_krea2_inpaint(
+                clip.model, vae, image, cond.positive.prepare(w, cond.style_prompt)
+            )
+            negative = cond.negative.encode(w, clip) if cond.negative else positive
+            return ConditioningOutput(positive, negative), None
         else:
             positive = cond.positive.encode(w, clip, cond.style_prompt, ref_images)
             negative = cond.negative.encode(w, clip) if cond.negative else positive
@@ -647,7 +654,9 @@ def apply_control(
                 )
             control_lora = control.mode
             model = w.load_lora_model(model, cn_model, control.strength)
-            if models.arch.is_flux_like:  # flux depth/canny control lora (to be removed?)
+            if models.arch is Arch.krea2 and control.mode is ControlMode.inpaint:
+                model = w.patch_krea2_inpaint(model)
+            elif models.arch.is_flux_like:  # flux depth/canny control lora (to be removed?)
                 prompt, __ = w.instruct_pix_to_pix_conditioning(prompt, vae, image)
             continue
         else:
@@ -970,6 +979,9 @@ def detect_inpaint(
         result.use_inpaint_model = strength > 0.8
     elif arch in (Arch.flux, Arch.zimage, Arch.anima):
         result.use_inpaint_model = strength > 0.99
+    elif arch is Arch.krea2 and strength > 0.99:
+        result.fill = FillMode.neutral  # LoRA requires solid color fill
+        result.use_inpaint_model = True
     elif arch.is_edit:
         result.fill = FillMode.none
     return result
@@ -1099,11 +1111,14 @@ def inpaint(
 
         model, regions = apply_attention_mask(w, model, cond_upscale, clip, shape)
         model = apply_regional_ip_adapter(w, model, cond_upscale.regions, shape, models)
-        prompt_up, _ = encode_prompt(w, cond_upscale, clip, vae, regions)
-
-        if params.use_inpaint_model and models.control.find(ControlMode.inpaint) is not None:
+        reference_image = None
+        if params.use_inpaint_model and models.find_control(ControlMode.inpaint) is not None:
             hires_image = ImageOutput(images.hires_image)
             cond_upscale.control.append(inpaint_control(hires_image, upscale_mask, models.arch))
+            if models.arch is Arch.krea2:
+                reference_image = w.crop_image(in_image, initial_bounds)
+                reference_image = w.scale_image(reference_image, upscale_extent.desired)
+        prompt_up, _ = encode_prompt(w, cond_upscale, clip, vae, regions, reference_image)
         model, prompt_up = apply_control(
             w, model, prompt_up, cond_upscale.all_control, shape, vae, models
         )
@@ -1191,8 +1206,6 @@ def refine_region(
 
     prompt, latent = encode_prompt(w, cond, clip, vae, regions, in_image, checkpoint.tiled_vae)
 
-    if inpaint.use_inpaint_model and models.control.find(ControlMode.inpaint) is not None:
-        cond.control.append(inpaint_control(in_image, initial_mask, models.arch))
     model, prompt = apply_control(w, model, prompt, cond.all_control, extent.initial, vae, models)
     if inpaint.use_inpaint_model and models.arch is Arch.sdxl:
         prompt, latent_inpaint, latent = w.vae_encode_inpaint_conditioning(
@@ -1955,7 +1968,7 @@ def _check_inpaint_model(inpaint: InpaintParams | None, arch: Arch, models: Clie
                 return  # Optional for now
             if models.for_arch(arch).control.find(ControlMode.inpaint) is None:
                 res_id = ResourceId(ResourceKind.controlnet, arch, ControlMode.inpaint)
-        elif arch is Arch.flux2_4b:
+        elif arch in (Arch.flux2_4b, Arch.krea2):
             if models.for_arch(arch).lora.find(ControlMode.inpaint) is None:
                 res_id = ResourceId(ResourceKind.lora, arch, ControlMode.inpaint)
         if res_id:
