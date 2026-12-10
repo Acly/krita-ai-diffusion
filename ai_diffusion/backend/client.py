@@ -298,7 +298,7 @@ class ModelDict:
             self.control.find(mode, allow_universal)
             or self.model_patch.find(mode, allow_universal)
             or self.ip_adapter.find(mode)
-            or self.lora.find(mode)
+            or self.lora.find(mode, allow_universal)
         )
 
     def for_version(self, arch: Arch):

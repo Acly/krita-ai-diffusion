@@ -622,11 +622,13 @@ def apply_control(
         if control.mode.is_lines:  # ControlNet expects white lines on black background
             image = w.invert_image(image)
 
-        if models.arch is Arch.anima:
-            if cn_model := models.find(control.mode, allow_universal=True):
+        if models.arch is Arch.anima or (
+            models.arch is Arch.krea2 and control.mode.can_substitute_universal(Arch.krea2)
+        ):
+            if cn_model := models.find_control(control.mode):
                 mask = control.mask.load(w) if control.mask is not None else None
-                model = w.apply_controlnet_lllite(
-                    model, cn_model, image, control.strength, control.range, mask
+                model = w.apply_control(
+                    model, cn_model, image, control.strength, control.range, mask, vae
                 )
                 continue
             raise RuntimeError(f"ControlNet model not found for mode {control.mode}")

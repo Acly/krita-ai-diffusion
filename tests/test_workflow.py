@@ -702,6 +702,7 @@ _control_lines_setup = {
     "sdxl": (Arch.sdxl, ControlMode.soft_edge, 0.7),
     "zimage": (Arch.zimage, ControlMode.soft_edge, 0.7),
     "anima": (Arch.anima, ControlMode.line_art, 1.0),
+    "krea2": (Arch.krea2, ControlMode.scribble, 1.0),
 }
 
 

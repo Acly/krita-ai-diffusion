@@ -788,18 +788,17 @@ class ComfyWorkflow:
             )
         )
 
-    def apply_controlnet_lllite(
+    def apply_control(
         self,
         model: Output,
-        lllite_name: str,
+        name: str,
         image: Output,
         strength=1.0,
         range: tuple[float, float] = (0.0, 1.0),
         mask: Output | None = None,
+        vae: Output | None = None,
     ):
-        model, control_net = self.add_cached(
-            "ETN_control_load", 2, model=model, weights=lllite_name
-        )
+        model, control_net = self.add_cached("ETN_control_load", 2, model=model, weights=name)
         inputs = {
             "model": model,
             "control_net": control_net,
@@ -810,6 +809,8 @@ class ComfyWorkflow:
         }
         if mask is not None:
             inputs["mask"] = mask
+        if vae is not None:
+            inputs["vae"] = vae
         return self.add("ETN_control_apply", 1, **inputs)
 
     def set_controlnet_type(self, controlnet: Output, mode: ControlMode):
