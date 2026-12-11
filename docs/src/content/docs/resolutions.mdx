@@ -4,6 +4,7 @@ description: Details about how resolution is managed in the Krita AI Diffusion p
 ---
 
 import { Aside } from '@astrojs/starlight/components';
+import ImageSample from '../../components/ImageSample.astro';
 import PluginIcon from '../../components/PluginIcon.astro';
 
 Resolution handling is quite complex, as it has to take into account:
@@ -72,12 +73,10 @@ same).
 Lower values improve performance at the cost of quality. For example a value
 of `0.5` with a `2000 x 2000` canvas will generate images at `1000 x 1000` pixels.
 
-There is also a quick way to adjust this without opening the settings. This will
-take precedence over what is set in performance settings. You can eg. override
-the resolution for some "draft" generations when using a large canvas.
+There is also a quick way to adjust this in the "Advanced settings" in the main
+generation docker.
 
-![Resolution multiplier override](../../assets/resolutions/resolution-multiplier-override.png)
-
+<ImageSample src="resolutions/resolution-multiplier.webp" alt="Resolution multiplier slider" scale={1.5} />
 
 ### Maximum pixel count
 

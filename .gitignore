@@ -5,6 +5,7 @@
 .logs
 .package
 .pytest_cache
+.research
 .resources
 .server
 __pycache__
@@ -18,6 +19,7 @@ tests/server
 tests/results
 tests/benchmark
 tests/images/inpaint
+tests/images/sketch
 tests/images/upscale
 krita_ai_diffusion*.zip
 TODO.md

@@ -70,14 +70,12 @@ for other supported edit models.
 2. Select a Style which uses the Edit Model
 
     There are built-in styles for editing, like _Flux Kontext_. Like any other
-    style, you can copy and customize them to your needs. If you are using a
-    custom edit model and it is not detected as such, you can manually set the
-    architecture to "Flux Kontext" in the style settings. Usually you can leave
-    it on "Automatic".
+    style, you can copy and customize them to your needs.
 
     <ImageSample src="edit-models/style.png" scale={1.5} alt="Select Edit Style" />
 
-    Alternatively you can switch a regular style into [edit mode](#linking-edit-styles).
+    Alternatively you can switch from a regular style to a supported edit style
+    by clicking the button above the prompt box.
 
 3. Prepare the Image
 
@@ -125,31 +123,9 @@ this way, but each will significantly increase memory usage and processing time.
 ![Setup with multiple images](../../assets/edit-models/multiple-images.webp)
 
 To reference input images in your instructions it is best to succinctly describe
-their content. For latest _Qwen Image Edit_ models you can use "Picture 1" for
+their content. You can also use "Picture 1" for
 the main canvas, and "Picture 2", "Picture 3", etc. for additional reference
 images, in the order they are listed in the UI.
-
-
-### Linking Edit Styles
-
-You can link an existing style for editing in the style settings of a regular
-image generation model . This allows you to switch between generation and
-editing without switching styles.
-
-<ImageSample src="edit-models/link-edit-style.png" scale={1.5} alt="Link Edit Style" />
-
-When you select an image generation style that has an edit style linked, use the
-dropdown menu next to the <PluginIcon name="generate" text="Generate" /> button
-to switch to edit mode. Edit mode stores its own text prompt to easily switch
-between full generation and edit instructions.
-
-<ImageSample src="edit-models/edit-mode.png" scale={1.5} alt="Switch to Edit Mode" />
-
-<Aside type="note">
-_Flux 2 Klein_ supports both image generation and editing in the same model.
-You will be able to switch between "Generate" and "Edit" modes without linking
-a separate style.
-</Aside>
 
 ### Common Issues
 

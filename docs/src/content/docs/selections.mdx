@@ -21,7 +21,7 @@ operation. By default this is either <PluginIcon name="inpaint-fill" text="Fill"
 But there is also a drop-down which allows you to choose a more specific action
 which may yield better results.
 
-![Fill drop-down menu](../../assets/selections/inpaint-menu.png)
+<ImageSample src="selections/inpaint-menu.webp" alt="Fill drop-down menu" scale="1.5" />
 
 ### Fill
 
@@ -81,33 +81,16 @@ replaced. This mode requires you to use text to describe the new background.
 
 _Note:_ inpaint models aren't trained for this particular use case, complex interactions between foreground/background require some luck.
 
-## Custom Generation
+## Customization
 
-If none of the modes quite fit, there is also the option to configure generation parameters manually.
+### Inpaint models
 
-![custom-inpaint-menu](../../assets/selections/custom-inpaint-menu.png)
-
-* **Seamless:** When enabled, an inpaint model is used to make generated content blend in with the existing image as best as possible.
-  In some cases you may want to explicitly disable this, for example when generating a single panel within a comic page. When disabled,
-  generation will behave as if the seleted area was its own image within the canvas, independent of the rest.
-* **Focus:** When disabled, the text you enter describes the entire _context area_ (see below). Enable this to focus your prompt
-  exclusively on the selected area instead.
-* **Fill:** This defines how the selected area is filled before generation, and can influence what kind of results are possible.
-  * **None** means the image content is not touched at all, which allows you to paint it over as you see fit.
-  * **Neutral** allows to generate anything without bias.
-  * **Blur** will blur existing and surrounding content together.
-  * **Border** ignores existing content and takes colors only from the surrounding.
-  * **Inpaint** fills the selected area using a small, specialized AI model.
-
-Visualization of the fill modes: (note that these are not final results, they only show pre-processing)
-
-| Input | |
-|-|-|
-| ![preprocess-input](../../assets/selections/preprocess-input.webp) |
-|  Neutral | Blur | 
-|  ![preprocess-neutral](../../assets/selections/preprocess-neutral.webp) | ![preprocess-blur-65](../../assets/selections/preprocess-blur-65.webp) |
-| Border | Inpaint |
-| ![preprocess-navier-stokes](../../assets/selections/preprocess-navier-stokes.webp) | ![preprocess-mat](../../assets/selections/preprocess-mat.webp) |
+In "Advanced settings" at the bottom of the generation docker you can find the **Seamless** option.
+You can explicitly control whether an inpaint model is used to improve how new content fits into
+an existing image and smoothen transitions. 
+* *Automatic* - the plugin decides whether to use a model or not based on the task and strength.
+* *Always* - try to use an inpaint model whenever technically possible.
+* *Never* - disable inpaint models completely. Generated content inside selections may no longer fit into its surroundings.
 
 ### Context area
 
@@ -115,11 +98,13 @@ When generating content for the selected area, part of the surrounding image is 
 good results that blend in. A larger context area improves coherency with the rest of the image, at the cost of slower speed 
 and increased memory requirements. You always pay for the entire context even if it isn't touched, not just the masked area.
 
-By default the context is selected automatically. It can be influenced by changing _Settings > Diffusion > Selection Padding_.
-Note that there are also internal constraints and tweaks to select a suitable region. Custom Generation offers some additional options:
-* **Selection Bounds:** use only the selection area. This makes sense when _Seamless_ is disabled, but won't allow it to work properly if it's on.
+By default the context is selected automatically. Click the context widget next to the <PluginIcon name="generate" text="Generate" />
+button to customize context area ("what the AI sees") and target area ("what is modified").
+Note that there are also internal constraints and tweaks to select a suitable region. Available context options are:
+* **Automatic:** select suitable context area automatically. Tuned to work well for most common scenarios.
+* **Selection:** strictly the selection bounds, plus configured pad and feather. Set pad and feather to 0 to reduce the context area to the target area.
 * **Entire Image:** use the entire image as context. Best coherency, but slow and image quality suffers at high resolutions.
-* **Custom Layer:** use the area indicated by a Selection Mask or Transparency Mask layer. Full control!
+* **Custom Layer:** use the area indicated by an existing Selection Mask or Transparency Mask layer. Full control!
 
 ### Working with Selection Masks
 
@@ -138,9 +123,10 @@ which you want to fill (like some badly generated hands).
 
 ![custom-inpaint-context-layer](https://github.com/Acly/krita-ai-diffusion/assets/6485914/25af02b5-8437-4ba2-828d-ca847d0940f4)
 
-In custom generation menu, select your mask as context. You can reuse it any time you need.
+Select your mask in the context popup. You can reuse it any time you need. Note how
+the context preview now matches the previous mask exactly.
 
-![custom-inpaint-context-menu](https://github.com/Acly/krita-ai-diffusion/assets/6485914/c79a6009-1fa3-4173-b123-592c4afc2cfc)
+<ImageSample src="selections/custom-context-ui.webp" alt="Custom layer context selection" scale="1.5" />
 
 
 ## Selection settings
@@ -212,4 +198,3 @@ Settings dialog. The settings are:
   (green/yellow).
 * **selection_grow_offset**: size in pixels of the orange offset area. This is
   usually a very small value.
-

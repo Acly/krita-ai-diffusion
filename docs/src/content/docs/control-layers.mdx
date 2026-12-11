@@ -36,13 +36,13 @@ generating an image with the guidance of control layer content). Here is how:
 
 <Steps>
 1. Create a control layer as described above.
-2. Make sure you have an image currently visible on the canvas.
-3. Click the <PluginIcon name="control-generate" text="From image" /> button.
+2. Click the control layer thumbnail to open its settings.
+3. Make sure you have an image currently visible on the canvas.
+4. Click the <PluginIcon name="control-generate" text="From image" /> button.
 
-    If the docker size is small, the button might be hidden inside the <PluginIcon name="more" text="Advanced options" />.
     If there is no button, the control layer mode you selected doesn't support it. Not all of them do.
 
-4. A new layer will be created with the control layer content. It also becomes the active layer.
+5. A new layer will be created with the control layer content. It also becomes the active layer.
 </Steps>
 
 <Aside type="note">
@@ -77,11 +77,10 @@ The different modes can be broadly categorized into two groups.
 These modes use the control image similar to how text is used to guide
 generation. Subjects, color, style, etc. are taken from the control image and
 forged into something new. Control images can have a different size and format
-as the canvas: it is best to use **square** images. Details from high resolution
-images will likely be lost.
+as the canvas.
 
 <Aside type="tip">
-It's okay for part of the layer to be transparent. Those areas will be ignored.
+It's okay for part of the reference layer to be transparent. Those areas will be ignored.
 </Aside>
 
 #### <PluginIcon name="control-reference" simple /> Reference
@@ -91,6 +90,8 @@ influence the generated image similar to how text prompts do, allowing the model
 some freedom to deviate from the input.
 
 <SideBySide img1="control-layers/reference-control" img2="control-layers/reference-image" />
+
+You can also add references [directly in the prompt text!](prompts#reference-layers)
 
 #### <PluginIcon name="control-style" simple /> Style / <PluginIcon name="control-composition" simple /> Composition
 

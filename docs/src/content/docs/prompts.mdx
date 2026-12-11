@@ -90,7 +90,8 @@ The actual prompt used will be one of:
 
 Simply enqueue multiple generations to get some variety. The results will indicate
 which options were selected in the tooltip, and you can copy the "evaluated" prompt
-from the image you like best.
+from the image you like best. If you don't have the result history open, you can access
+it by right-clicking a result in the preview reel and selecting "Open History".
 
 <ImageSample src="prompts/wildcards.webp" alt="Wildcard results showing different selected options" scale={1.5} />
 
@@ -127,7 +128,7 @@ choosing the <PluginIcon name="control-reference" simple /> Reference mode.
 The syntax is `<layer:your layer name>`. The name must match one of the image
 layers in the current document. Auto-completion is available.
 
-<ImageSample src="prompts/layers.png" alt="Selecting a reference layer in the text prompt" scale={1.5} />
+<ImageSample src="prompts/layers.webp" alt="Selecting a reference layer in the text prompt" scale={1.5} />
 
 If you are using an [Edit model](edit-models), you can use this to indicate
 which image you are referring to. Currently only Flux 2 and Qwen edit models
