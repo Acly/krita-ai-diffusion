@@ -242,8 +242,8 @@ class SpinBoxSetting(SettingWidget):
     def value(self, v):
         self._spinbox.setValue(v)
 
-    def add_checkbox(self, text: str):
-        self._spinbox.setSpecialValueText("Default")
+    def add_checkbox(self, text: str, special_value_text="Default"):
+        self._spinbox.setSpecialValueText(special_value_text)
         return super().add_checkbox(text)
 
 

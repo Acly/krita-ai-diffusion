@@ -29,6 +29,7 @@ from ..model.jobs import JobKind
 from ..model.model import DocumentModel, MaskSource, ProgressKind
 from ..model.properties import Bind, Binding, bind
 from ..model.root import root
+from ..settings import settings
 from ..util import is_one
 from . import theme
 from .context import ContextWidget
@@ -199,6 +200,12 @@ class GenerationWidget(QWidget):
         layout.addWidget(settings_area, 1)
 
         self.update_generate_options()
+        self.update_live()
+        settings.changed.connect(self._on_settings_changed)
+
+    def _on_settings_changed(self, name: str, value: object):
+        if name == "preview_reel_enabled":
+            self.update_live()
 
     @property
     def model(self):
@@ -248,7 +255,7 @@ class GenerationWidget(QWidget):
         self.live_button.setChecked(active)
         self.live_button.setIcon(theme.icon("pause" if active else "play"))
         self.generate_button.setEnabled(not active)
-        self.preview_reel.setVisible(not active)
+        self.preview_reel.setVisible(settings.preview_reel_enabled and not active)
         self.live_controls.setVisible(active)
         self.advanced_settings.setVisible(not active)
 

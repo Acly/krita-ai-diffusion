@@ -361,6 +361,9 @@ class Settings(QObject):
         _("Choose how result images are applied to the canvas in Live mode"),
     )
 
+    preview_reel_enabled: bool
+    _preview_reel_enabled = Setting(_("Show Preview Reel"), True)
+
     preview_reel_size: int
     _preview_reel_size = Setting(
         _("Preview Reel Size"),

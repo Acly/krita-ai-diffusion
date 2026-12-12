@@ -862,6 +862,11 @@ class CustomWorkflowWidget(QWidget):
         self.setLayout(layout)
 
         self._update_ui()
+        settings.changed.connect(self._on_settings_changed)
+
+    def _on_settings_changed(self, name: str, value: object):
+        if name == "preview_reel_enabled":
+            self._update_ui()
 
     def _update_layout(self):
         stretch = 1 if self._outputs.is_visible else 0
@@ -918,7 +923,7 @@ class CustomWorkflowWidget(QWidget):
 
     def _update_ui(self):
         is_live_mode = self.model.custom.mode is CustomGenerationMode.live
-        self._preview_reel.setVisible(not is_live_mode)
+        self._preview_reel.setVisible(settings.preview_reel_enabled and not is_live_mode)
         self._apply_button.setVisible(is_live_mode)
         self._apply_button.setEnabled(self.model.custom.has_result)
 
