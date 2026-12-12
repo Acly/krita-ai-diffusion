@@ -3,11 +3,13 @@ from __future__ import annotations
 from PyQt6.QtCore import QMetaObject, Qt
 from PyQt6.QtWidgets import (
     QComboBox,
+    QFrame,
     QHBoxLayout,
     QLabel,
     QProgressBar,
     QPushButton,
     QRadioButton,
+    QScrollArea,
     QSizePolicy,
     QVBoxLayout,
     QWidget,
@@ -53,25 +55,6 @@ class AnimationWidget(QWidget):
         style_layout.addWidget(self.style_select)
         layout.addLayout(style_layout)
 
-        self.prompt_textbox = TextPromptWidget(parent=self)
-        self.prompt_textbox.line_count = settings.prompt_line_count
-
-        self.negative_textbox = TextPromptWidget(line_count=1, is_negative=True, parent=self)
-        self.negative_textbox.setVisible(settings.show_negative_prompt)
-
-        prompt_layout = QVBoxLayout()
-        prompt_layout.setContentsMargins(0, 0, 0, 0)
-        prompt_layout.setSpacing(2)
-        prompt_layout.addWidget(self.prompt_textbox)
-        prompt_layout.addWidget(self.negative_textbox)
-        layout.addLayout(prompt_layout)
-
-        self.strength_slider = StrengthWidget()
-        layout.addWidget(self.strength_slider.widget())
-
-        self.control_list = ControlListWidget(self.model, parent=self)
-        layout.addWidget(self.control_list)
-
         mode_layout = QHBoxLayout()
         self.batch_mode_button = QRadioButton(_("Full Animation"), self)
         self.frame_mode_button = QRadioButton(_("Single Frame"), self)
@@ -93,22 +76,57 @@ class AnimationWidget(QWidget):
         self.error_box = ErrorBox(self)
         layout.addWidget(self.error_box)
 
-        self.target_layer = QComboBox(self)
+        settings_area = QScrollArea(self)
+        settings_area.setWidgetResizable(True)
+        settings_area.setFrameShape(QFrame.Shape.NoFrame)
+        settings_area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        settings_area.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        settings_content = QWidget(settings_area)
+        settings_layout = QVBoxLayout(settings_content)
+        settings_layout.setContentsMargins(0, 0, 0, 0)
+
+        self.prompt_textbox = TextPromptWidget(parent=settings_content)
+        self.prompt_textbox.line_count = settings.prompt_line_count
+
+        self.negative_textbox = TextPromptWidget(
+            line_count=1, is_negative=True, parent=settings_content
+        )
+        self.negative_textbox.setVisible(settings.show_negative_prompt)
+
+        prompt_layout = QVBoxLayout()
+        prompt_layout.setContentsMargins(0, 0, 0, 0)
+        prompt_layout.setSpacing(2)
+        prompt_layout.addWidget(self.prompt_textbox)
+        prompt_layout.addWidget(self.negative_textbox)
+        settings_layout.addLayout(prompt_layout)
+
+        self.strength_slider = StrengthWidget()
+        settings_layout.addWidget(self.strength_slider.widget())
+
+        self.control_list = ControlListWidget(self.model, parent=settings_content)
+        settings_layout.addWidget(self.control_list)
+
+        self.target_layer = QComboBox(settings_content)
         self.target_layer.setMinimumContentsLength(20)
         self.target_layer.setSizeAdjustPolicy(
             QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
         )
-        layout.addWidget(self.target_layer)
+        settings_layout.addWidget(self.target_layer)
 
-        self.advanced_settings = AdvancedSettingsWidget(supports_batch=False, parent=self)
-        layout.addWidget(self.advanced_settings)
+        self.advanced_settings = AdvancedSettingsWidget(
+            supports_batch=False, parent=settings_content
+        )
+        settings_layout.addWidget(self.advanced_settings)
 
-        self.preview_area = QLabel(self)
+        self.preview_area = QLabel(settings_content)
         self.preview_area.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.preview_area.setAlignment(
             Qt.AlignmentFlag(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
         )
-        layout.addWidget(self.preview_area)
+        settings_layout.addWidget(self.preview_area, 1)
+
+        settings_area.setWidget(settings_content)
+        layout.addWidget(settings_area, 1)
 
         self.update_mode()
 
