@@ -1,0 +1,125 @@
+---
+title: Version 2.x migration
+description: Where to find functionality from previous version in the 2.0.0 UI
+---
+
+import { Aside } from '@astrojs/starlight/components'
+import ExternalLink from '../../components/ExternalLink.astro'
+import ImageSample from '../../components/ImageSample.astro';
+import PluginIcon from '../../components/PluginIcon.astro'
+
+This is a overview of new UI elements in version 2.0.0,
+and where to find functionality from previous versions.
+
+## Context preview
+
+This element is next to the "Generate" button. It shows what will be passed
+to the AI. When clicked a popup opens with a larger preview, and controls
+to tweak context area, target area to be modified, and blending.
+- **Context** is what the AI "sees", increasing the area improves image coherency,
+  but is slower and more expensive.
+- **Target** area is what can be modified. The yellow region is a transition area.
+  Target area can come from an active selection, or an active region.
+
+<ImageSample src="basics/diffusion-context.webp" alt="Context widget" scale={1.5} />
+
+For performance reasons the preview may not always be up-to-date with the
+canvas, but it will always refresh when hovered or clicked.
+
+## Generation modes
+
+Fill, Expand, Add/Remove content and similar tools can now be selected in the drop-down
+above the prompt box. Click the mode button to quickly toggle from **generation mode**
+(describe content) to **edit mode** (give instructions for desired modifications).
+Edit mode still uses its own prompt, but it now shares the region setup and control layers.
+
+<ImageSample src="selections/inpaint-menu.webp" alt="Fill drop-down menu" scale={1.5} />
+
+#### Generate (custom), Refine (custom), Edit (custom)
+
+These are no longer special modes, some of their settings are now generally available:
+- Context (selection, entire image, custom mask): moved to the [Context preview](#context-preview)
+- Fill mode: *removed*, fill the selected region manually before generation if absolutely needed
+- Focus: *removed*, has not been working properly for a long time
+- Seamless: moved to "Advanced settings" at the bottom of the generation docker
+
+## Result reel
+
+Generated results are now shown in an image reel. It replaces the
+image history by default.
+- Hover a thumbnail to preview
+- Click a result thumbnail to add as a new layer
+- Click an in-progress or queued job to cancel it, Shift+Click to cancel all
+- Right-click to open the context menu (same options as in the history)
+- Mouse-wheel or Left/Right on keyboard to scroll through results
+
+<ImageSample src="basics/generation-outputs.webp" alt="Generation output preview" scale={1.5} />
+
+You can configure thumbnail size in the plugin's interface settings, or hide the reel completely.
+
+### Image history
+
+The image history from previous versions is still around! It is now
+a separate docker. Open it in one of two ways:
+- Rick-click a result in the reel, click "Open History"
+- In Krita's menu bar: Settings > Dockers > AI Image History
+
+The history has the following new features:
+* Search bar to filter by prompt
+* Sorting ascending/descending
+* Marking favorites and clearing the history while keeping favorite and applied results
+
+## Queue popup
+
+In previous version, clicking the job queue indicator next to the "Generate" button
+would open extra settings. This popup has been removed, but the functionality still exists:
+- Jobs can be cancelled by clicking them in the [result reel](#result-reel)
+- Queue priority, resolution multiplier and fixed seed have moved to the "Advanced settings"
+  at the bottom of the generation docker.
+
+## Live mode
+
+Live mode is no longer a separate workspace. Use the button in the main generation
+workspace to toggle Live preview on/off. The preview is now has its own docker, which
+allows to resize and move it freely. Open it by:
+- Clicking the preview thumbnail
+- In Krita's menu bar: Settings > Dockers > AI Live Preview
+
+<ImageSample src="v2-migration/live.webp" scale={1.5} />
+
+The preview area also has the following new features:
+- Pan the image with middle mouse click + drag (or space key + drag)
+- Zoom in/out with mouse wheel (or Ctrl + space + drag)
+- Use the controls at the top to adjust the canvas to the size of the window
+- Enable tracking so it automatically follows your main canvas view
+
+## Control layers
+
+Control layers are now displayed as a thumbnail once added. The slider below
+each thumbnail is a quick way to adjust strength and range. 
+The mode can be toggled directly with the top-left icon on the thumbnail.
+Click the thumbnail to access advanced settings and generate control images from the current
+canvas.
+
+![UI overview](../../assets/control-layers/ui-overview.svg)
+
+## LoRA
+
+Below the <PluginIcon name="control-add" text="Add Control Layer" /> button there
+is a new <PluginIcon name="lora-add" text="Add Lora" /> button. This allows to add
+and remove Lora quickly, and they show up visually next to control layers.
+
+LoRA management was extended:
+- Search and filter LoRA
+- Assign thumbnail images to LoRA to distuingish them visually
+- Filters LoRA depending on the active style and its base model
+- Gather thumbnail, name and trigger keyword data from <ExternalLink href="https://www.civitai.com">civitai.com</ExternalLink><br />
+  This can be disabled in the plugin's settings in the "Plugin" tab.
+
+## Removed functionality
+
+The following features have been removed without replacement:
+- "Focus" option and custom fill modes in custom inpaint settings
+- "Live Recording" feature
+- DirectML support
+- "Qwen Image Layered" support
