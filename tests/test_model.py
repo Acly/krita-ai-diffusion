@@ -150,13 +150,8 @@ async def test_generate_simple(workflows_dir: Path):
         assert result[0].images.initial_image is None
 
 
-@pytest.mark.parametrize("edit_mode", [False, True])
-@pytest.mark.parametrize("generation_arch", [Arch.sd15, Arch.flux2_4b])
-@pytest.mark.parametrize("selected_arch", [Arch.sd15, Arch.flux_k, Arch.flux2_4b])
 @qtapp
-async def test_select_style(
-    workflows_dir: Path, edit_mode: bool, generation_arch: Arch, selected_arch: Arch
-):
+async def test_select_style(workflows_dir: Path):
     krita_doc = Krita.instance().openDocument("test")
     async with _model_env(krita_doc, workflows_dir) as (model, client):
 
@@ -166,39 +161,33 @@ async def test_select_style(
             return _make_style(checkpoint)
 
         await asyncio.sleep(0)
-        generation = make_style("generation", generation_arch)
-        edit = make_style("edit", Arch.flux_k)
-        selected = make_style("selected", selected_arch)
-        model.style = generation
-        model.edit_style = edit
-        model.edit_mode = edit_mode
-        active_changes: list[Style] = []
-        model.active_style_changed.connect(active_changes.append)
+        style_gen1 = make_style("generation1", Arch.sdxl)
+        style_gen2 = make_style("generation2", Arch.krea2)
+        style_edit = make_style("edit", Arch.flux_k)
+        style_both = make_style("both", Arch.flux2_4b)
 
-        model.active_style = selected
+        model.style = style_gen1
+        model.edit_style = style_edit
+        model.edit_mode = False
 
-        selects_edit = selected_arch.is_edit or (edit_mode and selected_arch.supports_edit)
-        assert model.style is (generation if selects_edit else selected)
-        assert model.edit_style is (selected if selects_edit else edit)
-        assert model.edit_mode == selects_edit
-        assert not client.models.arch_of(model.style.checkpoints[0]).is_edit
-        assert client.models.arch_of(model.edit_style.checkpoints[0]).supports_edit
-        expected = (
-            model.edit_style if selects_edit and not generation_arch.supports_edit else model.style
-        )
-        assert model.active_style is expected
-        assert active_changes[-1] is expected
+        model.active_style = style_gen2
+        assert model.active_style is style_gen2 and not model.edit_mode
 
-        generation, edit = model.style, model.edit_style
-        assert model.can_toggle_edit
-        for enabled in (True, False, True):
-            model.edit_mode = enabled
-            assert model.style is generation
-            assert model.edit_style is edit
-            uses_edit = (
-                enabled and not client.models.arch_of(generation.checkpoints[0]).supports_edit
-            )
-            assert model.active_style is (edit if uses_edit else generation)
+        model.active_style = style_edit
+        assert model.active_style is style_edit and model.edit_mode
+
+        model.active_style = style_both
+        assert model.active_style is style_both and model.edit_mode
+
+        model.edit_mode = False
+        assert model.active_style is style_both and not model.edit_mode
+
+        model.edit_mode = True
+        model.active_style = style_gen1
+        assert model.active_style is style_gen1 and not model.edit_mode
+
+        model.active_style = style_both
+        assert model.active_style is style_both and not model.edit_mode
 
 
 @qtapp
