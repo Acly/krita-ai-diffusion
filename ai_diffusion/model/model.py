@@ -1052,11 +1052,10 @@ class DocumentModel(QObject, ObservableProperties):
         if arch.is_edit:
             self.edit_style = style
             self.edit_mode = True
-        elif self.edit_mode and arch.supports_edit:
-            self.edit_style = style
         else:
             self.style = style
-            self.edit_mode = False
+            if not arch.supports_edit:
+                self.edit_mode = False
         self._update_active_style()
 
     def _track_style_usage(self, style: Style):
