@@ -42,6 +42,7 @@ from .widget import (
     ErrorBox,
     GenerateButton,
     LiveToggleButton,
+    QueueButton,
     StrengthWidget,
     StyleSelectWidget,
     WorkspaceSelectWidget,
@@ -111,13 +112,17 @@ class GenerationWidget(QWidget):
         self.context = ContextWidget(self)
 
         self.generate_button = GenerateButton(JobKind.diffusion, self)
+        self.queue_button = QueueButton(self)
         self.live_button = LiveToggleButton(self)
         self.live_button.clicked.connect(self.toggle_live)
 
         self.strength_slider = StrengthWidget()
 
         generate_layout = QHBoxLayout()
+        generate_layout.setSpacing(0)
         generate_layout.addWidget(self.generate_button, 1)
+        generate_layout.addWidget(self.queue_button)
+        generate_layout.addSpacing(4)
         generate_layout.addWidget(self.live_button)
 
         actions_layout = QVBoxLayout()
@@ -239,6 +244,7 @@ class GenerationWidget(QWidget):
             self.control_list.model = model
             self.context.model = model
             self.generate_button.model = model
+            self.queue_button.model = model
             self.advanced_settings.model = model
             self.progress_bar.model = model
             self.strength_slider.model = model
@@ -255,6 +261,7 @@ class GenerationWidget(QWidget):
         self.live_button.setChecked(active)
         self.live_button.setIcon(theme.icon("pause" if active else "play"))
         self.generate_button.setEnabled(not active)
+        self.queue_button.setVisible(not settings.preview_reel_enabled)
         self.preview_reel.setVisible(settings.preview_reel_enabled and not active)
         self.live_controls.setVisible(active)
         self.advanced_settings.setVisible(not active)
