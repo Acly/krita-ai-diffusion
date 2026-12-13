@@ -31,21 +31,21 @@
         "sampler": "euler",
         "scheduler": "beta",
         "steps": 20,
-        "minimum_steps": 4,
+        "minimum_steps": 2,
         "cfg": 5.5
     },
     "RES multistep simple": {
         "sampler": "res_multistep",
         "scheduler": "simple",
         "steps": 20,
-        "minimum_steps": 3,
+        "minimum_steps": 2,
         "cfg": 4.0
     },
     "ER SDE Simple": {
         "sampler": "er_sde",
         "scheduler": "simple",
         "steps": 25,
-        "minimum_steps": 4,
+        "minimum_steps": 2,
         "cfg": 2.5
     },
     "Turbo/Lightning Merge - DPM++ SDE": {
@@ -99,7 +99,7 @@
         "sampler": "euler",
         "scheduler": "simple",
         "steps": 20,
-        "minimum_steps": 4,
+        "minimum_steps": 2,
         "cfg": 1.0
     },
     "Flux - Turbo": {

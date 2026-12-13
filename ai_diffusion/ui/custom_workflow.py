@@ -779,7 +779,7 @@ class CustomWorkflowWidget(QWidget):
         self._bottom = QWidget(self)
 
         self._generate_button = GenerateButton(JobKind.diffusion, self._bottom)
-        self._generate_button.clicked.connect(self._generate)
+        self._generate_button.activated.connect(self._generate)
 
         self._apply_button = QToolButton(self._bottom)
         self._apply_button.setIcon(theme.icon("apply"))
