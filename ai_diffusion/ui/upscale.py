@@ -28,6 +28,7 @@ from .widget import (
     AdvancedSettingsWidget,
     ErrorBox,
     GenerateButton,
+    QueueButton,
     StrengthWidget,
     StyleSelectWidget,
     WorkspaceSelectWidget,
@@ -129,7 +130,11 @@ class UpscaleWidget(QWidget):
         self.upscale_button = GenerateButton(JobKind.upscaling, self)
         self.upscale_button.operation = _("Upscale")
         self.upscale_button.clicked.connect(self.upscale)
-        layout.addWidget(self.upscale_button)
+        self.queue_button = QueueButton(self)
+        actions_layout = QHBoxLayout()
+        actions_layout.addWidget(self.upscale_button, 1)
+        actions_layout.addWidget(self.queue_button)
+        layout.addLayout(actions_layout)
 
         self.progress_bar = QProgressBar(self)
         self.progress_bar.setMinimum(0)
@@ -244,6 +249,7 @@ class UpscaleWidget(QWidget):
                 model.active_style_changed.connect(self._update_style),
             ]
             self.upscale_button.model = model
+            self.queue_button.model = model
             self.advanced_settings.model = model
             self.factor_widget.update_target_extent()
             self._update_prompt()

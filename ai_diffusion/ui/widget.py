@@ -49,11 +49,12 @@ from ..backend.client import filter_supported_styles, resolve_arch
 from ..backend.workflow import apply_strength, snap_to_percent
 from ..localization import translate as _
 from ..model.connection import ConnectionState
-from ..model.jobs import JobKind
+from ..model.jobs import JobKind, JobState
 from ..model.model import (
     DocumentModel,
     Error,
     ErrorKind,
+    ProgressKind,
     QueueMode,
     SamplingQuality,
     Workspace,
@@ -936,6 +937,85 @@ class GenerateButton(QPushButton):
                 rect.width() - cost_width - seed_width - pixmap_width - 4, 0, 0, 0
             )
             style.drawItemPixmap(painter, resolution_rect, align, pixmap)
+
+
+class QueueButton(QToolButton):
+    def __init__(self, parent: QWidget | None = None):
+        super().__init__(parent)
+        self._model = root.active_model
+        self._hovered = False
+        self.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.clicked.connect(self._cancel)
+        self._connect_model()
+
+    @property
+    def model(self):
+        return self._model
+
+    @model.setter
+    def model(self, model: DocumentModel):
+        if self._model != model:
+            Binding.disconnect_all(self._connections)
+            self._model = model
+            self._connect_model()
+
+    def _connect_model(self):
+        self._connections = [
+            self._model.jobs.count_changed.connect(self._update),
+            self._model.progress_kind_changed.connect(self._update),
+        ]
+        self._update()
+
+    def enterEvent(self, event: QEnterEvent | None):
+        self._hovered = True
+        self._update()
+        super().enterEvent(event)
+
+    def leaveEvent(self, event: QEvent | None):
+        self._hovered = False
+        self._update()
+        super().leaveEvent(event)
+
+    def _cancel(self):
+        ctrl_down = QGuiApplication.keyboardModifiers() & Qt.KeyboardModifier.ControlModifier
+        self._model.cancel(active=not ctrl_down, queued=bool(ctrl_down))
+
+    def _update(self):
+        count = self._model.jobs.count(JobState.queued)
+        queued_msg = _("{count} jobs queued.", count=count)
+
+        if self._model.progress_kind is ProgressKind.upload:
+            icon = "cancel" if self._hovered else "queue-upload"
+            status = _("Uploading models.") + f" {queued_msg}"
+            count += 1
+        elif self._model.jobs.any_executing():
+            icon = "cancel" if self._hovered else "queue-active"
+            status = _("Generating image.")
+            if count > 0:
+                status += f" {queued_msg}"
+            count += 1
+        elif count > 0:
+            icon = "cancel" if self._hovered else "queue-waiting"
+            status = queued_msg
+        else:
+            icon = "queue-inactive"
+            status = _("Idle.")
+
+        self.setIcon(theme.icon(icon))
+        self.setText(f"{count} ")
+        self.setToolTip(
+            status
+            + "\n"
+            + _("Click to cancel the currently running job.")
+            + "\n"
+            + _("Ctrl/Cmd+Click to cancel all queued jobs.")
+        )
+
+    def sizeHint(self):
+        original = super().sizeHint()
+        fm = self.fontMetrics()
+        width = original.height() * 0.75 + fm.horizontalAdvance(" 99 ") + 10
+        return QSize(int(width), 12 + int(1.3 * fm.height()))
 
 
 class LiveToggleButton(QPushButton):
