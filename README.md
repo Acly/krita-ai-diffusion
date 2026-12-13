@@ -19,7 +19,7 @@ The main goals of this project are:
   own models, and run everything local on your hardware. Cloud generation is also available
   to get started quickly without heavy investment.  
 
-[![Watch video demo](media/screenshot-video-preview.webp)](https://youtu.be/Ly6USRwTHe0 "Watch video demo")
+[![Watch video demo](media/screenshot-video-preview.webp)](https://youtu.be/rZ2flc3PTgI "Watch video demo")
 
 ## <a name="features"></a> Features
 
@@ -63,7 +63,7 @@ insufficient memory!
 
 ### Installation
 
-1. If you haven't yet, go and install [Krita](https://krita.org/)! _Required version: 5.2.0 or newer_
+1. If you haven't yet, go and install [Krita](https://krita.org/en/posts/2026/krita-5.3.5-released/#krita-605)! _Required version: 6.0.1 or newer_
 1. [Download the plugin](https://github.com/Acly/krita-ai-diffusion/releases/latest).
 2. Start Krita and install the plugin via Tools ▸ Scripts ▸ Import Python Plugin from File...
     * Point it to the ZIP archive you downloaded in the previous step.
