@@ -237,8 +237,7 @@ class GenerationWidget(QWidget):
                 model.live.is_active_changed.connect(self.update_live),
                 self.add_region_button.clicked.connect(self.add_region),
                 self.region_prompt.activated.connect(model.generate),
-                self.generate_button.clicked.connect(model.generate),
-                self.generate_button.ctrl_clicked.connect(model.generate_replace),
+                self.generate_button.activated.connect(model.generate),
             ]
             self.region_prompt.regions = model.regions
             self.control_list.model = model

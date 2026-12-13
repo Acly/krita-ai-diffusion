@@ -839,7 +839,7 @@ def _get_width_dip(s: QPaintDevice):
 
 
 class GenerateButton(QPushButton):
-    ctrl_clicked = pyqtSignal()
+    activated = pyqtSignal(QueueMode)
 
     def __init__(self, kind: JobKind, parent: QWidget):
         super().__init__(parent)
@@ -873,12 +873,13 @@ class GenerateButton(QPushButton):
         self._cost = 0
 
     def mouseReleaseEvent(self, e: QMouseEvent | None):
-        if (
-            e
-            and e.button() == Qt.MouseButton.LeftButton
-            and bool(e.modifiers() & Qt.KeyboardModifier.ControlModifier)
-        ):
-            self.ctrl_clicked.emit()
+        if e and e.button() == Qt.MouseButton.LeftButton:
+            mode = QueueMode.none
+            if bool(e.modifiers() & Qt.KeyboardModifier.ControlModifier):
+                mode = QueueMode.replace
+            if bool(e.modifiers() & Qt.KeyboardModifier.ShiftModifier):
+                mode = mode | QueueMode.batch
+            self.activated.emit(mode)
             e.accept()
             self.setDown(False)
         else:

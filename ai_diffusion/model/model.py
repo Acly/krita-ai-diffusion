@@ -8,7 +8,7 @@ from collections import deque
 from copy import copy
 from dataclasses import dataclass, replace
 from datetime import datetime
-from enum import Enum
+from enum import Enum, Flag
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any, NamedTuple
@@ -81,10 +81,12 @@ from .region import (
 )
 
 
-class QueueMode(Enum):
-    back = 0
-    front = 1
-    replace = 2
+class QueueMode(Flag):
+    none = 0
+    back = 1
+    front = 2
+    replace = 4
+    batch = 8
 
 
 class Workspace(Enum):
@@ -227,13 +229,7 @@ class DocumentModel(QObject, ObservableProperties):
         elif self.error.kind is ErrorKind.validation_warning:
             self.clear_error()
 
-    def generate(self):
-        self._generate(self.queue_mode)
-
-    def generate_replace(self):
-        self._generate(QueueMode.replace)
-
-    def _generate(self, queue_mode: QueueMode):
+    def generate(self, queue_mode: QueueMode = QueueMode.none):
         """Enqueue image generation for the current setup."""
         if self.layers.get_active() is None:
             return
@@ -248,9 +244,9 @@ class DocumentModel(QObject, ObservableProperties):
             self.report_error(util.log_error(e))
             return
         self.clear_error()
-        jobs = self.enqueue_jobs(
-            input, JobKind.diffusion, job_params, cond_orig, self.batch_count, queue_mode
-        )
+        count = max(self.batch_count, 10 if QueueMode.batch in queue_mode else 1)
+        queue_mode = queue_mode & ~QueueMode.batch
+        jobs = self.enqueue_jobs(input, JobKind.diffusion, job_params, cond_orig, count, queue_mode)
         eventloop.run(_report_errors(self, jobs))
 
     def get_generation_context(self):
@@ -365,15 +361,15 @@ class DocumentModel(QObject, ObservableProperties):
         params: JobParams,
         original_cond: ConditioningInput | None = None,
         count: int = 1,
-        queue_mode: QueueMode | None = None,
+        queue_mode: QueueMode = QueueMode.none,
     ):
         sampling = ensure(input.sampling)
         params.has_mask = input.images is not None and input.images.hires_mask is not None
         params.workflow_kind = input.kind
         params.result_count = input.batch_count
-        queue_mode = queue_mode or self.queue_mode
+        queue_mode = self.queue_mode if queue_mode is QueueMode.none else queue_mode
 
-        if queue_mode is QueueMode.replace:
+        if QueueMode.replace in queue_mode:
             if to_cancel := self.clear_queued():
                 await self._connection.client.cancel(to_cancel)
             queue_mode = QueueMode.back
@@ -397,7 +393,7 @@ class DocumentModel(QObject, ObservableProperties):
                     params.metadata = params.metadata | next_prompt.metadata
                     params.set_name(params.metadata.get("prompt_eval", params.name))
             job = self.jobs.add(kind, copy(params))
-            await self._enqueue_job(job, input, front=queue_mode is QueueMode.front)
+            await self._enqueue_job(job, input, front=QueueMode.front in queue_mode)
 
         if self.workspace is not Workspace.custom:
             self._track_style_usage(self.active_style)
