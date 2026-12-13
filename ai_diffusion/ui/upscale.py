@@ -129,7 +129,7 @@ class UpscaleWidget(QWidget):
 
         self.upscale_button = GenerateButton(JobKind.upscaling, self)
         self.upscale_button.operation = _("Upscale")
-        self.upscale_button.clicked.connect(self.upscale)
+        self.upscale_button.activated.connect(self.upscale)
         self.queue_button = QueueButton(self)
         actions_layout = QHBoxLayout()
         actions_layout.addWidget(self.upscale_button, 1)
