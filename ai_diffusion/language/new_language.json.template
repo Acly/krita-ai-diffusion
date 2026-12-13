@@ -74,6 +74,7 @@
     "Choose models below depending on the content of your images:": null,
     "Clear History": null,
     "Clear History (keep marked)": null,
+    "Click to cancel the currently running job.": null,
     "Click to link to {region}": null,
     "Click to toggle preview, double-click to apply.": null,
     "Click to unlink.": null,
@@ -125,6 +126,7 @@
     "Could not find LoRA '{lora}' used by sampler preset '{name}'": null,
     "Create a new layer with the current result": null,
     "Create a new style": null,
+    "Ctrl/Cmd+Click to cancel all queued jobs.": null,
     "Current version": null,
     "Currently using": null,
     "Custom": null,
@@ -219,6 +221,7 @@
     "Generate images via {link}. Create an account to get started. No local installation or powerful hardware needed.": null,
     "Generate segmentation control layer from current regions": null,
     "Generated frame does not match current time": null,
+    "Generating image.": null,
     "Generation mode": null,
     "Generation took too long and was cancelled (timeout)": null,
     "Good": null,
@@ -233,6 +236,7 @@
     "How fast the model generates images": null,
     "How well the model understands and follows text prompts": null,
     "IP-Adapter is not supported by this GPU": null,
+    "Idle.": null,
     "If nodes are still missing, check the ComfyUI output at startup for errors.": null,
     "If you do not have an NVIDIA GPU, select a different backend below. Server reinstall may be required.": null,
     "Illustrious/NoobAI XL models": null,
@@ -461,6 +465,7 @@
     "Set default strength ({strength}%)": null,
     "Set default strength {default}% -> {strength}%": null,
     "Show": null,
+    "Show Preview Reel": null,
     "Show Steps": null,
     "Show all images": null,
     "Show applied or favorite images only": null,
@@ -572,6 +577,7 @@
     "Upgrade": null,
     "Upgrade required": null,
     "Upload": null,
+    "Uploading models.": null,
     "Upscale": null,
     "Upscalers (super-resolution)": null,
     "Use CUDA (NVIDIA GPU)": null,
@@ -620,6 +626,7 @@
     "packages available": null,
     "packages require installation": null,
     "packages selected": null,
-    "supported": null
+    "supported": null,
+    "{count} jobs queued.": null
   }
 }

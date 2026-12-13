@@ -620,6 +620,13 @@
     "LoRA strength": "LoRA-Stärke",
     "Preview Reel Size": "Größe der Vorschauleiste",
     "Not supported for edit models": "Für Bearbeitungsmodelle nicht unterstützt",
-    "Generation mode": "Generierungsmodus"
+    "Generation mode": "Generierungsmodus",
+    "Uploading models.": null,
+    "Ctrl/Cmd+Click to cancel all queued jobs.": null,
+    "Idle.": null,
+    "{count} jobs queued.": null,
+    "Click to cancel the currently running job.": null,
+    "Show Preview Reel": null,
+    "Generating image.": null
   }
 }

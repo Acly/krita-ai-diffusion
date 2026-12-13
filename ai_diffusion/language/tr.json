@@ -620,6 +620,13 @@
     "Open advanced options to configure strength and step range": null,
     "LoRA strength": null,
     "Preview Reel Size": null,
-    "Generation mode": null
+    "Generation mode": null,
+    "Uploading models.": null,
+    "Ctrl/Cmd+Click to cancel all queued jobs.": null,
+    "Idle.": null,
+    "{count} jobs queued.": null,
+    "Click to cancel the currently running job.": null,
+    "Show Preview Reel": null,
+    "Generating image.": null
   }
 }
