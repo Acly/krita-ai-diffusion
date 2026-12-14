@@ -532,18 +532,27 @@ def encode_prompt(
             negative = cond.negative.prepare(w) if cond.negative else ""
             prompt = w.text_encode_qwen2(clip.model, vae, ref_images, positive, negative)
             return prompt, None  # note: latent returned by this node is always noise/empty
-        elif arch is Arch.krea2 and any(c.mode is ControlMode.inpaint for c in cond.all_control):
-            assert image is not None, "Krea 2 inpaint requires a pre-filled image"
-            positive = w.text_encode_krea2_inpaint(
-                clip.model, vae, image, cond.positive.prepare(w, cond.style_prompt)
-            )
-            negative = cond.negative.encode(w, clip) if cond.negative else positive
-            return ConditioningOutput(positive, negative), None
-        else:
-            positive = cond.positive.encode(w, clip, cond.style_prompt, ref_images)
-            negative = cond.negative.encode(w, clip) if cond.negative else positive
-            prompt = ConditioningOutput(positive, negative)
-            return apply_reference_conditioning(w, prompt, image, cond, vae, arch, tiled_vae)
+        if arch is Arch.krea2:
+            prompt = None
+            positive = cond.positive.prepare(w, cond.style_prompt)
+            if pose := next((c for c in cond.all_control if c.mode is ControlMode.pose), None):
+                # Pose control via Ostris Edit LoRA, image reference has original size
+                pose_image = pose.image.load(w)
+                prompt = w.text_encode_krea2_inpaint(clip.model, None, pose_image, positive)
+                prompt = w.reference_latent(prompt, vae_encode(w, vae, pose_image, tiled_vae))
+            elif any(c.mode is ControlMode.inpaint for c in cond.all_control):
+                # Inpaint via AnyPaint LoRA, downscaled reference image with aligned position grid
+                assert image is not None, "Krea 2 inpaint requires a pre-filled image"
+                prompt = w.text_encode_krea2_inpaint(clip.model, vae, image, positive)
+            if prompt is not None:
+                negative = cond.negative.encode(w, clip) if cond.negative else prompt
+                return ConditioningOutput(prompt, negative), None
+
+        # Regular text encode, optionally with generic image references
+        positive = cond.positive.encode(w, clip, cond.style_prompt, ref_images)
+        negative = cond.negative.encode(w, clip) if cond.negative else positive
+        prompt = ConditioningOutput(positive, negative)
+        return apply_reference_conditioning(w, prompt, image, cond, vae, arch, tiled_vae)
 
     assert regions is not None
     positive = None
@@ -657,7 +666,9 @@ def apply_control(
             control_lora = control.mode
             model = w.load_lora_model(model, cn_model, control.strength)
             if models.arch is Arch.krea2 and control.mode is ControlMode.inpaint:
-                model = w.patch_krea2_inpaint(model)
+                model = w.patch_krea2_inpaint(model, mode="anypaint")
+            elif models.arch is Arch.krea2 and control.mode is ControlMode.pose:
+                model = w.patch_krea2_inpaint(model, mode="ostris_edit")
             elif models.arch.is_flux_like:  # flux depth/canny control lora (to be removed?)
                 prompt, __ = w.instruct_pix_to_pix_conditioning(prompt, vae, image)
             continue

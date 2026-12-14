@@ -752,12 +752,23 @@
     },
     {
       "id": "lora-universal-krea2",
-      "name": "AnyThng LoRA (Krea 2)",
+      "name": "ControlNet Universal (Krea 2)",
       "files": [
         {
           "path": "models/loras/krea2-anythng_step_007000_fp16.safetensors",
           "url": "https://huggingface.co/Acly/Krea2-Control/resolve/main/krea2-anythng_step_007000_fp16.safetensors",
           "sha256": "d524eb00bc3121362042a8194411ec4adf3b7c2c5acd8de4eea41eb4f1b63c8e"
+        }
+      ]
+    },
+    {
+      "id": "lora-pose-krea2",
+      "name": "ControlNet Pose (Krea 2)",
+      "files": [
+        {
+          "path": "models/loras/krea2_turbo_openpose_controlnet.safetensors",
+          "url": "https://huggingface.co/thedeoxen/Krea-2-pose-controlnet/resolve/main/krea2_turbo_openpose_controlnet.safetensors",
+          "sha256": "0ddc3aafce4abdf7af3309b2f00c1bacdf15df1f2b4fb7adc9ff71795da90ecf"
         }
       ]
     }
