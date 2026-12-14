@@ -10,7 +10,7 @@ from typing import Any, NamedTuple
 
 # Version identifier for all the resources defined here. This is used as the server version.
 # It usually follows the plugin version, but not all new plugin versions also require a server update.
-version = "2.0.0"
+version = "2.1.0"
 
 comfy_url = "https://github.com/comfyanonymous/ComfyUI"
 comfy_version = "237920dcce5b5c100e91789f9058c486ceeb60cc"
@@ -43,14 +43,14 @@ required_custom_nodes = [
         "External Tooling Nodes",
         "comfyui-tooling-nodes",
         "https://github.com/Acly/comfyui-tooling-nodes",
-        "4d5ee9add6f7775085d868f079a9cdfdcf1382c2",
+        "c98cd883deef6b0db1f6f87f146c45a4c57dfccf",
         ["ETN_LoadImageCache", "ETN_SaveImageCache", "ETN_Translate"],
     ),
     CustomNode(
         "Inpaint Nodes",
         "comfyui-inpaint-nodes",
         "https://github.com/Acly/comfyui-inpaint-nodes",
-        "5b7681746fe19e563113d27366ba85236bc1ba5b",
+        "c0801942cf3c1ccdd5d56cf338d8b2b479572999",
         [
             "INPAINT_LoadFooocusInpaint",
             "INPAINT_ShrinkMask",
@@ -923,5 +923,6 @@ recommended_resource_ids = [
     ResourceId(ResourceKind.lora, Arch.flux, "turbo"),
     ResourceId(ResourceKind.model_patch, Arch.zimage, ControlMode.universal),
     ResourceId(ResourceKind.model_patch, Arch.zimage, ControlMode.blur),
+    ResourceId(ResourceKind.lora, Arch.krea2, ControlMode.universal),
 ]
 recommended_models = [get_resource(rid) for rid in recommended_resource_ids]

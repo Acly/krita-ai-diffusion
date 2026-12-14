@@ -193,6 +193,7 @@ class PackageGroupWidget(QWidget):
             Arch.flux_k,
             Arch.flux2_4b,
             Arch.zimage,
+            Arch.krea2,
         )
         return (
             not isinstance(item.package, ModelResource)
@@ -311,7 +312,7 @@ def _enabled_workloads(selected: list[str], required: Iterable[ModelResource], s
 
 class CustomPackageTab(QWidget):
     title = _("Individual Packages")
-    workloads = (Arch.sd15, Arch.sdxl, Arch.flux, Arch.flux2_4b, Arch.zimage)
+    workloads = (Arch.sd15, Arch.sdxl, Arch.flux, Arch.flux2_4b, Arch.zimage, Arch.krea2)
     workload_models = resources.required_models
 
     selected_models_changed = pyqtSignal()
@@ -333,7 +334,14 @@ class CustomPackageTab(QWidget):
 
         self._workload_group = PackageGroupWidget(
             _("Workloads"),
-            [_("Stable Diffusion 1.5"), _("Stable Diffusion XL"), "Flux", "Flux 2", "Z-Image"],
+            [
+                _("Stable Diffusion 1.5"),
+                _("Stable Diffusion XL"),
+                "Flux",
+                "Flux 2",
+                "Z-Image",
+                "Krea 2",
+            ],
             description=(
                 _("Choose a Diffusion base model to install its basic requirements.")
                 + " <a href='https://docs.interstice.cloud/base-models'>"
@@ -396,9 +404,16 @@ class CustomPackageTab(QWidget):
                 is_expanded=False,
                 parent=self,
             ),
+            "krea2": PackageGroupWidget(
+                _("Krea 2 models"),
+                [m for m in optional_models if m.arch is Arch.krea2],
+                is_checkable=True,
+                is_expanded=False,
+                parent=self,
+            ),
         }
 
-        for group in ["upscalers", "sd15", "sdxl", "illu", "flux", "flux2", "zimage"]:
+        for group in ["upscalers", "sd15", "sdxl", "illu", "flux", "flux2", "zimage", "krea2"]:
             self._packages[group].changed.connect(self._change_models)
             layout.addWidget(self._packages[group])
 
@@ -595,7 +610,7 @@ class ModelCheckBox:
 
 class WorkloadsTab(QWidget):
     title = _("Workloads")
-    workloads = (Arch.sdxl, Arch.illu, Arch.flux2_4b, Arch.zimage, Arch.flux, Arch.sd15)
+    workloads = (Arch.krea2, Arch.sdxl, Arch.illu, Arch.flux2_4b, Arch.zimage, Arch.flux, Arch.sd15)
     workload_models = resources.required_models + resources.recommended_models
 
     selected_models_changed = pyqtSignal()
@@ -607,6 +622,41 @@ class WorkloadsTab(QWidget):
 
         layout = QVBoxLayout()
         self.setLayout(layout)
+
+        self._pkg_krea2 = QWidget(self)
+        layout.addWidget(self._pkg_krea2)
+
+        krea2_layout = QVBoxLayout(self._pkg_krea2)
+        krea2_header = QLabel("<b>Krea 2</b>", self._pkg_krea2)
+        krea2_layout.addWidget(krea2_header)
+        krea2_props = ModelPropsWidget(
+            size=19, vram=12, speed=-1, fidelity=2, understanding=1, parent=self
+        )
+        krea2_layout.addWidget(krea2_props)
+        desc = (
+            _("Powerful model with strong knowledge of styles and aesthetic diversity.")
+            + "<br>"
+            + _("Choose models below depending on the content of your images:")
+        )
+        krea2_desc = QLabel(desc, self._pkg_krea2)
+        krea2_desc.setWordWrap(True)
+        krea2_layout.addWidget(krea2_desc)
+        self._models += [
+            ModelCheckBox(
+                "Krea 2 - " + _("Photography and Artwork, ease of use"),
+                Arch.krea2,
+                "checkpoint-turbo_int8-krea2",
+                krea2_layout,
+            ),
+            ModelCheckBox(
+                "Kroma - " + _("Anime, digital art and photo, control and diversity"),
+                Arch.krea2,
+                "checkpoint-kroma_int8-krea2",
+                krea2_layout,
+            ),
+        ]
+
+        self.add_separator(layout)
 
         self._pkg_sdxl = QWidget(self)
         layout.addWidget(self._pkg_sdxl)
