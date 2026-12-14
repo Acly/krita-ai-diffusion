@@ -220,6 +220,39 @@
           "sha256": "b8a5142b40f2e24aa1f5cfd0710323188836f49ea70b15b5f85b1e364316bc5b"
         }
       ]
+    },
+    {
+      "id": "text_encoder-qwen_3vl_4b-krea2",
+      "name": "Qwen 3 VL 4B",
+      "files": [
+        {
+          "path": "models/text_encoders/qwen3vl_4b_int8_convrot.safetensors",
+          "url": "https://huggingface.co/Comfy-Org/Krea-2/resolve/main/text_encoders/qwen3vl_4b_int8_convrot.safetensors",
+          "sha256": "32de113cbf8282b02cbff0794b637b9d6676da09314a1db5a30bcea9bf4ee01c"
+        }
+      ]
+    },
+    {
+      "id": "vae-default-krea2",
+      "name": "VAE (Qwen Image)",
+      "files": [
+        {
+          "path": "models/vae/qwen_image_vae.safetensors",
+          "url": "https://huggingface.co/Comfy-Org/Krea-2/resolve/main/vae/qwen_image_vae.safetensors",
+          "sha256": "a70580f0213e67967ee9c95f05bb400e8fb08307e017a924bf3441223e023d1f"
+        }
+      ]
+    },
+    {
+      "id": "lora-inpaint-krea2",
+      "name": "AnyPaint LoRA (Krea 2)",
+      "files": [
+        {
+          "path": "models/loras/krea2_anypaint_rank32.safetensors",
+          "url": "https://huggingface.co/yijunwang2/krea2-anypaint/resolve/main/krea2_anypaint_rank32.safetensors",
+          "sha256": "3a7d09f6b27f8ead160d340f2f59c11f4ee635c4a1ee87ffd8b1b9f9ba412f7a"
+        }
+      ]
     }
   ],
   "checkpoints": [
@@ -351,6 +384,28 @@
           "path": "models/diffusion_models/z_image_turbo_fp8_e4m3fn.safetensors",
           "url": "https://huggingface.co/drbaph/Z-Image-Turbo-FP8/resolve/main/z_image_turbo_fp8_e4m3fn.safetensors",
           "sha256": "56c06ad6cb80941e8203d3e248a16ad1263499ba870f2c1931aa724fdc7c25d3"
+        }
+      ]
+    },
+    {
+      "id": "checkpoint-turbo_int8-krea2",
+      "name": "Krea 2",
+      "files": [
+        {
+          "path": "models/diffusion_models/krea2_turbo_int8_convrot.safetensors",
+          "url": "https://huggingface.co/Comfy-Org/Krea-2/resolve/main/diffusion_models/krea2_turbo_int8_convrot.safetensors",
+          "sha256": "8e4eeda70dd5037ab1ba2bef6b417f9f901e26093117cf397f741fc1fdaaf3f1"
+        }
+      ]
+    },
+    {
+      "id": "checkpoint-kroma_int8-krea2",
+      "name": "Krea 2 - Kroma",
+      "files": [
+        {
+          "path": "models/diffusion_models/kroma-v0.3.1-turbo-opd-W8A8.safetensors",
+          "url": "https://huggingface.co/Clybius/Kroma-Quantizations/resolve/main/kroma-v0.3.1-turbo-opd-W8A8.safetensors",
+          "sha256": "96043ecf3e920288fbf6f13ca81ba3629fe02e9f8729ed116382ebe4978e7839"
         }
       ]
     }
@@ -692,6 +747,17 @@
           "path": "models/model_patches/Z-Image-Turbo-Fun-Controlnet-Tile-2.1-lite-2601-8steps.safetensors",
           "url": "https://huggingface.co/alibaba-pai/Z-Image-Turbo-Fun-Controlnet-Union-2.1/resolve/main/Z-Image-Turbo-Fun-Controlnet-Tile-2.1-lite-2601-8steps.safetensors",
           "sha256": "880bf452b060abfcbccedee56f8d3dbf8aed2cb0311b599210361b414fc8f2fd"
+        }
+      ]
+    },
+    {
+      "id": "lora-universal-krea2",
+      "name": "AnyThng LoRA (Krea 2)",
+      "files": [
+        {
+          "path": "models/loras/krea2-anythng_step_007000_fp16.safetensors",
+          "url": "https://huggingface.co/Acly/Krea2-Control/resolve/main/krea2-anythng_step_007000_fp16.safetensors",
+          "sha256": "d524eb00bc3121362042a8194411ec4adf3b7c2c5acd8de4eea41eb4f1b63c8e"
         }
       ]
     }

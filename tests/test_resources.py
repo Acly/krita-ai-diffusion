@@ -17,7 +17,7 @@ def test_resources_json():
     result["deprecated"] = ModelResource.as_list(res.deprecated_models)
 
     original = res._models_file.read_text()
-    result_string = json.dumps(result, indent=2)
+    result_string = json.dumps(result, indent=2) + "\n"
     (result_dir / "resources.json").write_text(result_string)
     assert result_string == original
 
