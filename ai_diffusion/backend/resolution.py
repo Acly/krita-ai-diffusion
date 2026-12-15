@@ -227,7 +227,7 @@ def prepare_diffusion_input(
         initial = desired = desired.multiple_of(mult)
 
     # Scale down input images if needed due to resolution_multiplier or max_pixel_count
-    if extent.pixel_count > desired.pixel_count:
+    if input.pixel_count > desired.pixel_count:
         input = desired
         image = Image.scale(image, desired) if image else None
 

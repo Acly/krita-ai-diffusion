@@ -130,16 +130,28 @@ def test_inpaint_context(area, expected_extent, expected_crop: tuple[int, int] |
 
 
 @pytest.mark.parametrize(
-    "input,expected_initial,expected_desired",
+    "input,settings,expected_initial,expected_desired",
     [
-        (Extent(1536, 600), Extent(1008, 400), Extent(1536, 608)),
-        (Extent(400, 1024), Extent(400, 1024), Extent(400, 1024)),
-        (Extent(777, 999), Extent(560, 720), Extent(784, 1008)),
+        (Extent(1536, 600), perf, Extent(1008, 400), Extent(1536, 608)),
+        (Extent(400, 1024), perf, Extent(400, 1024), Extent(400, 1024)),
+        (Extent(777, 999), perf, Extent(560, 720), Extent(784, 1008)),
+        (
+            Extent(2048, 1536),
+            PerformanceSettings(resolution_multiplier=0.5),
+            Extent(736, 544),
+            Extent(1024, 768),
+        ),
+        (
+            Extent(2000, 2000),
+            PerformanceSettings(max_pixel_count=1),
+            Extent(640, 640),
+            Extent(1008, 1008),
+        ),
     ],
 )
-def test_prepare_highres(input, expected_initial, expected_desired):
+def test_prepare_highres(input, settings, expected_initial, expected_desired):
     image = Image.create(input)
-    r, _ = resolution.prepare_image(image, Arch.sd15, dummy_style, perf)
+    r, _ = resolution.prepare_image(image, Arch.sd15, dummy_style, settings)
     assert (
         r.initial_image
         and r.extent.input == r.initial_image.extent
