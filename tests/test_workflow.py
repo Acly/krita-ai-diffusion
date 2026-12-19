@@ -109,6 +109,34 @@ def test_inpaint_params():
     assert h.fill is FillMode.none
 
 
+@pytest.mark.parametrize("style_count", [0, 6])
+def test_anima_snapref(qtapp, local_client: ComfyClient, style_count: int):
+    models = local_client.models
+    modes = {"char", "style"} if style_count else {"char"}
+    if not models.find_snapref(modes, two_characters=True):
+        pytest.skip("Requires SnapRef v3 with Mix")
+    style = default_style(local_client, Arch.anima)
+    style.sampler_steps = 4
+    refs = [
+        ControlInput(
+            ControlMode.reference,
+            Image.create(Extent(256, 256), fill=color),
+            ref_mode=mode,
+        )
+        for mode, color in [("char", 0xFFFF0000), ("char", 0xFF0000FF)]
+        + [("style", 0xFF00FF00 + i) for i in range(style_count)]
+    ]
+    work = create(
+        WorkflowKind.generate,
+        local_client,
+        canvas=Extent(512, 512),
+        style=style,
+        cond=ConditioningInput("two robots in a city", control=refs),
+    )
+    images = qtapp.run(receive_images(local_client, work))
+    assert images[0].extent == Extent(512, 512)
+
+
 def test_anima_lllite_control_workflow():
     w = ComfyWorkflow()
     models = ClientModels()

@@ -115,7 +115,12 @@ def _sampler_params(sampling: SamplingInput, extent: Extent, strength: float | N
     return params
 
 
-def load_checkpoint_with_lora(w: ComfyWorkflow, checkpoint: CheckpointInput, models: ClientModels):
+def load_checkpoint_with_lora(
+    w: ComfyWorkflow,
+    checkpoint: CheckpointInput,
+    models: ClientModels,
+    cond: Conditioning | None = None,
+):
     arch = checkpoint.version
     model_info = models.checkpoints.get(checkpoint.checkpoint)
     if model_info is None:
@@ -203,6 +208,16 @@ def load_checkpoint_with_lora(w: ComfyWorkflow, checkpoint: CheckpointInput, mod
     if arch.supports_attention_guidance and checkpoint.self_attention_guidance:
         model = w.apply_self_attention_guidance(model)
 
+    if arch is Arch.anima and cond and checkpoint.snapref_adapter:
+        model = apply_snapref(
+            w,
+            model,
+            clip,
+            vae,
+            cond.all_control,
+            checkpoint.snapref_adapter,
+            checkpoint.snapref_duo,
+        )
     return model, Clip(clip, arch), vae
 
 
@@ -305,10 +320,11 @@ class Control:
     mask: ImageOutput | None = None
     strength: float = 1.0
     range: tuple[float, float] = (0.0, 1.0)
+    ref_mode: str = "cs"
 
     @staticmethod
     def from_input(i: ControlInput):
-        return Control(i.mode, ImageOutput(i.image), None, i.strength, i.range)
+        return Control(i.mode, ImageOutput(i.image), None, i.strength, i.range, i.ref_mode)
 
 
 class Clip(NamedTuple):
@@ -689,6 +705,84 @@ def apply_style_models(
     return cond
 
 
+def prepare_snapref(controls: list[ControlInput], models: ClientModels):
+    refs = [c for c in controls if c.mode is ControlMode.reference and c.strength > 0]
+    if not refs:
+        return "", False
+    modes = {c.ref_mode for c in refs}
+    characters = [c for c in refs if c.ref_mode != "style"]
+    styles = [c for c in refs if c.ref_mode == "style"]
+    character_mode = characters[0].character_mode if characters else "auto"
+    if character_mode == "two" and len(characters) > 2:
+        raise ValueError(
+            _(
+                "Use up to two character references in Two characters mode. Mute extra layers or select Same character."
+            )
+        )
+    if len(modes - {"style"}) > 1:
+        raise ValueError(_("Use the same reference type for all character images"))
+    if characters and styles:
+        if "SnapRefMixSockets" not in models.node_inputs:
+            raise ValueError(_("Update SnapRef to mix character and style references"))
+        if len(refs) > 8:
+            raise ValueError(_("SnapRef Mix accepts up to eight references"))
+        for group in (characters, styles):
+            if len({ensure(c.image).extent for c in group}) > 2:
+                raise ValueError(
+                    _("SnapRef Mix accepts two different image sizes per reference type")
+                )
+            if len({c.strength for c in group}) > 1:
+                raise ValueError(
+                    _("SnapRef Mix requires equal strengths within each reference type")
+                )
+    elif len(refs) > 3:
+        raise ValueError(_("SnapRef accepts up to three references of one type"))
+    if any(c.strength > 2 for c in refs):
+        raise ValueError(_("SnapRef reference strength cannot exceed 2"))
+    if character_mode == "two" or (character_mode == "auto" and len(characters) == 2):
+        if adapter := models.find_snapref(modes, two_characters=True):
+            return adapter, True
+        if character_mode == "two":
+            raise ValueError(
+                _("Using two characters requires a compatible SnapRef v3 adapter and node")
+            )
+    adapter = models.find_snapref(modes)
+    if not adapter:
+        raise ValueError(_("No SnapRef adapter supports the selected reference types"))
+    return adapter, False
+
+
+def apply_snapref(
+    w: ComfyWorkflow,
+    model: Output,
+    clip: Output,
+    vae: Output,
+    controls: list[Control],
+    adapter: str,
+    duo: bool,
+):
+    refs = [c for c in controls if c.mode is ControlMode.reference and c.strength > 0]
+    if not refs:
+        return model
+    # Mix has two sockets per type. Batch only equal sizes to avoid cropping references.
+    images: list[tuple[Output, str, float]] = []
+    modes = {c.ref_mode for c in refs}
+    batches: dict[tuple[str, Extent], int] = {}
+    for ref in refs:
+        mode = ref.ref_mode
+        image = ref.image.load(w)
+        if len(modes) > 1 and sum(c.ref_mode == mode for c in refs) > 2:
+            key = (mode, ensure(ref.image.image).extent)
+            if key in batches:
+                index = batches[key]
+                batch = w.batch_image(images[index][0], image)
+                images[index] = (batch, mode, ref.strength)
+                continue
+            batches[key] = len(images)
+        images.append((image, mode, ref.strength))
+    return w.apply_snapref(model, clip, vae, adapter, images, duo)
+
+
 def apply_ip_adapter(
     w: ComfyWorkflow,
     model: Output,
@@ -867,7 +961,7 @@ def generate(
     misc: MiscParams,
     models: ModelDict,
 ):
-    model, clip, vae = load_checkpoint_with_lora(w, checkpoint, models.all)
+    model, clip, vae = load_checkpoint_with_lora(w, checkpoint, models.all, cond)
     model = apply_ip_adapter(w, model, cond.control, models)
     model_orig = copy(model)
     model, regions = apply_attention_mask(w, model, cond, clip, extent.initial)
@@ -1010,7 +1104,7 @@ def inpaint(
         checkpoint.dynamic_caching = False  # doesn't seem to work with Flux fill model
         sampling.cfg_scale = 30  # set Flux guidance to 30 (typical values don't work well)
 
-    model, clip, vae = load_checkpoint_with_lora(w, checkpoint, models.all)
+    model, clip, vae = load_checkpoint_with_lora(w, checkpoint, models.all, cond)
     model = w.differential_diffusion(model)
     model_orig = copy(model)
 
@@ -1145,7 +1239,7 @@ def refine(
     misc: MiscParams,
     models: ModelDict,
 ):
-    model, clip, vae = load_checkpoint_with_lora(w, checkpoint, models.all)
+    model, clip, vae = load_checkpoint_with_lora(w, checkpoint, models.all, cond)
     model = apply_ip_adapter(w, model, cond.control, models)
     model, regions = apply_attention_mask(w, model, cond, clip, extent.initial)
     model = apply_regional_ip_adapter(w, model, cond.regions, extent.initial, models)
@@ -1176,7 +1270,7 @@ def refine_region(
 ):
     extent = ScaledExtent.from_input(images.extent)
 
-    model, clip, vae = load_checkpoint_with_lora(w, checkpoint, models.all)
+    model, clip, vae = load_checkpoint_with_lora(w, checkpoint, models.all, cond)
     model = w.differential_diffusion(model)
     model = apply_ip_adapter(w, model, cond.control, models)
     model_orig = copy(model)
@@ -1325,7 +1419,7 @@ def upscale_tiled(
             extent.initial, extent.desired.width, sampling.denoise_strength, multiple
         )
 
-    model, clip, vae = load_checkpoint_with_lora(w, checkpoint, models.all)
+    model, clip, vae = load_checkpoint_with_lora(w, checkpoint, models.all, cond)
     model = apply_ip_adapter(w, model, cond.control, models)
 
     in_image = w.load_image(image, alpha=models.arch.supports_alpha)
@@ -1653,6 +1747,8 @@ def prepare(
     has_ip_adapter = model_set.ip_adapter.find(ControlMode.reference) is not None
     i.models.loras += _get_sampling_lora(style, is_live, model_set, models)
     all_control = cond.control + [c for r in cond.regions for c in r.control]
+    if arch is Arch.anima:
+        i.models.snapref_adapter, i.models.snapref_duo = prepare_snapref(all_control, models)
     face_weight = median_or_zero(c.strength for c in all_control if c.mode is ControlMode.face)
     if face_weight > 0:
         i.models.loras.append(LoraInput(model_set.lora["face"], 0.65 * face_weight))

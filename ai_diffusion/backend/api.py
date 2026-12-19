@@ -65,6 +65,8 @@ class CheckpointInput:
     self_attention_guidance: bool = False
     dynamic_caching: bool = False
     tiled_vae: bool = False
+    snapref_adapter: str = ""
+    snapref_duo: bool = False
 
 
 @dataclass
@@ -91,6 +93,8 @@ class ControlInput:
     image: Image | None = None
     strength: float = 1.0
     range: tuple[float, float] = (0.0, 1.0)
+    ref_mode: str = "cs"
+    character_mode: str = "auto"
 
 
 @dataclass

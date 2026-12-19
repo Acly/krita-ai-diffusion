@@ -231,6 +231,7 @@ class ComfyClient(Client):
     async def discover_models(self, refresh: bool):
         if refresh:
             nodes = ComfyObjectInfo(await self._get("object_info"))
+            self.models.node_inputs = nodes
         else:
             nodes = self.models.node_inputs
 
@@ -246,6 +247,10 @@ class ComfyClient(Client):
             yield status
             diffusion_models.update(result)
         self._refresh_models(nodes, checkpoints, diffusion_models)
+        self.models.snapref_adapters = {}
+        self.models.snapref_duo_modes = set()
+        if "SnapRef" in nodes:
+            self.models.snapref_adapters = await self._discover_snapref(nodes)
 
         # Check supported base models and make sure there is at least one
         self._supported_archs = {ver: self._check_workload(ver) for ver in Arch.list()}
@@ -257,6 +262,36 @@ class ComfyClient(Client):
             raise MissingResources(self._supported_archs)
 
         _ensure_supported_style(self)
+
+    async def _discover_snapref(self, nodes: ComfyObjectInfo):
+        try:
+            data = await self._get("snapref/adapters", timeout=5)
+        except NetworkError as e:
+            log.debug(f"SnapRef adapter discovery unavailable: {e}")
+            data = {}
+        adapters = data.get("adapters") if isinstance(data, dict) else None
+        if not isinstance(adapters, dict):
+            # Older installations lack the metadata route. Only assume the base mode.
+            return {
+                name: {"cs"}
+                for name in nodes.options("SnapRef", "adapter")
+                if "snapref" in name.lower() or "anima_ref_kv" in name.lower()
+            }
+        duo_modes = data.get("two_characters")
+        if isinstance(duo_modes, list):
+            self.models.snapref_duo_modes = {mode for mode in duo_modes if isinstance(mode, str)}
+        result: dict[str, set[str]] = {}
+        for name, info in adapters.items():
+            if not isinstance(info, dict) or "error" in info:
+                continue
+            modes = info.get("modes")
+            if isinstance(modes, list):
+                supported = {mode for mode in modes if mode in ("cs", "char", "style", "duo")}
+                for branch in ("style", "duo"):
+                    if not info.get(branch):
+                        supported.discard(branch)
+                result[name] = supported
+        return result
 
     async def refresh(self):
         async for __ in self.discover_models(refresh=True):

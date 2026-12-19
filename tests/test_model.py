@@ -13,8 +13,10 @@ from krita import Document as MockKritaDocument
 from krita import Krita, Selection
 from PyQt6.QtCore import QByteArray, Qt
 
+from ai_diffusion.backend import workflow
 from ai_diffusion.backend.api import WorkflowInput, WorkflowKind
 from ai_diffusion.backend.client import CheckpointInfo, ClientEvent, ClientMessage
+from ai_diffusion.backend.comfy_workflow import ComfyObjectInfo
 from ai_diffusion.backend.resources import Arch, ControlMode, ResourceKind, resource_id
 from ai_diffusion.document import KritaDocument
 from ai_diffusion.image import BlendMode, Bounds, Extent, Image, ImageCollection
@@ -188,6 +190,92 @@ async def test_select_style(workflows_dir: Path):
 
         model.active_style = style_both
         assert model.active_style is style_both and not model.edit_mode
+
+
+@qtapp
+async def test_anima_references(workflows_dir: Path):
+    doc = Krita.instance().openDocument("test")
+    async with _model_env(doc, workflows_dir) as (model, client):
+        models = client.models
+        models.checkpoints["anima"] = CheckpointInfo("anima", Arch.anima)
+        model.style = _make_style("anima")
+        controls = []
+        for name, color in zip(
+            ("a", "b", "c"), (Qt.GlobalColor.red, Qt.GlobalColor.green, Qt.GlobalColor.blue)
+        ):
+            layer = doc.createNode(name, "paintlayer")
+            image = Image.create(Extent(320, 240), fill=color)
+            layer.setPixelData(image.to_packed_bytes(), 0, 0, 320, 240)
+            doc.rootNode().addChildNode(layer, None)
+            doc.setActiveNode(layer)
+            model.layers.updated()
+            control = model.control.emplace()
+            control.mode = ControlMode.reference
+            controls.append(control)
+        a, b, c = controls
+        assert not a.is_supported
+        inputs = {
+            "required": {"adapter": [["v2", "v3"]]},
+            "optional": {"two_characters": ["BOOLEAN"]},
+        }
+        models.node_inputs = ComfyObjectInfo({
+            name: {"input": inputs} for name in ("SnapRef", "SnapRefMixSockets")
+        })
+        models.snapref_duo_modes = {"cs", "char", "mix"}
+        models.snapref_adapters = {"v2": {"cs", "char"}, "v3": {"cs", "char", "style", "duo"}}
+        model._connection.models_changed.emit()
+        assert all(layer.is_supported for layer in controls)
+        a.ref_mode = b.ref_mode = c.ref_mode = "char"
+        a.strength, b.strength, c.strength = 50, 25, 0
+
+        def reference_node():
+            job, _, _ = model._prepare_workflow()
+            restored = WorkflowInput.from_dict(job.to_dict())
+            graph = workflow.create(restored, models)
+            nodes = [v for v in graph.root.values() if v["class_type"].startswith("SnapRef")]
+            assert len(nodes) == 1
+            return nodes[0]["class_type"], nodes[0]["inputs"]
+
+        assert a.is_supported
+        reference = a.to_api().image
+        assert reference and reference.extent == Extent(320, 240)
+        node, args = reference_node()
+        assert node == "SnapRef" and args["mode"] == "char"
+        assert args["weight_1"] == 1 and args["weight_2"] == pytest.approx(0.5)
+        assert "image_3" not in args and args["two_characters"]
+        v3 = models.snapref_adapters.pop("v3")
+        model._connection.models_changed.emit()
+        _, args = reference_node()
+        assert args["adapter"] == "v2" and "two_characters" not in args
+        model.snapref_characters = "two"
+        with pytest.raises(ValueError, match="SnapRef v3"):
+            model._prepare_workflow()
+        models.snapref_adapters["v3"] = v3
+        model._connection.models_changed.emit()
+        model.snapref_characters = "same"
+        assert "two_characters" not in reference_node()[1]
+        model.snapref_characters = "auto"
+        b.strength = 0
+        node, args = reference_node()
+        assert "two_characters" not in args
+        model.snapref_characters = "two"
+        assert reference_node()[1]["two_characters"]
+        b.strength = c.strength = 25
+        with pytest.raises(ValueError, match="up to two character references"):
+            model._prepare_workflow()
+        model.snapref_characters = "auto"
+        node, args = reference_node()
+        assert "image_3" in args and "two_characters" not in args
+        c.ref_mode = "style"
+        with pytest.raises(ValueError, match="equal strengths"):
+            model._prepare_workflow()
+        b.strength = 50
+        node, args = reference_node()
+        assert node == "SnapRefMixSockets" and args["two_characters"]
+        assert args["adapter"] == "v3" and args["character_mode"] == "Character"
+        assert args["character_strength"] == 1 and args["style_strength"] == pytest.approx(0.5)
+        assert args["character"] != args["character_2"] != args["style"]
+        await asyncio.sleep(0)
 
 
 @qtapp
