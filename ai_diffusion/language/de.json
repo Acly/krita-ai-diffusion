@@ -546,7 +546,6 @@
     "Click to link to {region}": "Klicken, um mit {region} zu verknüpfen",
     "Search LoRA": "LoRA suchen",
     "System information has been copied to the clipboard.": "Systeminformationen wurden in die Zwischenablage kopiert.",
-    "Canvas content is ignored.\\n\\n": "Der Leinwandinhalt wird ignoriert.\\n\\n",
     "Apply as layer": "Als Ebene hinzufügen",
     "Zoom: {0}%": "Zoom: {0}%",
     "Clear History (keep marked)": "Verlauf löschen (markierte Bilder behalten)",
@@ -627,6 +626,8 @@
     "{count} jobs queued.": null,
     "Click to cancel the currently running job.": null,
     "Show Preview Reel": null,
-    "Generating image.": null
+    "Generating image.": null,
+    "Canvas content is ignored.": null,
+    "Lower the strength, create a selection, or switch to Edit mode to modify existing content.": null
   }
 }

@@ -567,7 +567,6 @@
     "Target": null,
     "Click to link to {region}": null,
     "Search LoRA": null,
-    "Canvas content is ignored.\\n\\n": null,
     "Apply as layer": null,
     "Zoom: {0}%": null,
     "Clear History (keep marked)": null,
@@ -627,6 +626,8 @@
     "{count} jobs queued.": null,
     "Click to cancel the currently running job.": null,
     "Show Preview Reel": null,
-    "Generating image.": null
+    "Generating image.": null,
+    "Canvas content is ignored.": null,
+    "Lower the strength, create a selection, or switch to Edit mode to modify existing content.": null
   }
 }

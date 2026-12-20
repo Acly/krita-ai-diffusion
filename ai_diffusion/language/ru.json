@@ -567,7 +567,7 @@
     "Target": "Цель",
     "Click to link to {region}": "Нажмите, чтобы привязать к {region}",
     "Search LoRA": "Поиск LoRA",
-    "Canvas content is ignored.\\n\\n": "Содержимое холста игнорируется.\\n\\n",
+    "Canvas content is ignored.": "Содержимое холста игнорируется.",
     "Apply as layer": "Применить как слой",
     "Zoom: {0}%": "Масштаб: {0}%",
     "Clear History (keep marked)": "Очистить историю (сохранить отмеченные)",

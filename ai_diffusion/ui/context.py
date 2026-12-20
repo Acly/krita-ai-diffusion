@@ -171,10 +171,10 @@ class ContextPopup(QFrame):
         self.preview = ContextPreview(self, interactive=False)
         self.info_label = QLabel(self.preview)
         self.info_label.setText(
-            _(
-                "Canvas content is ignored.\n\n"
-                "Lower the strength, create a selection,"
-                "or switch to Edit mode to modify existing content."
+            _("Canvas content is ignored.")
+            + "\n\n"
+            + _(
+                "Lower the strength, create a selection, or switch to Edit mode to modify existing content."
             )
         )
         self.info_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
