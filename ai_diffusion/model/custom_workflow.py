@@ -127,7 +127,7 @@ class WorkflowCollection(QAbstractListModel):
         self._process_workflow(id, WorkflowSource.remote, graph)
 
     def _process_file(self, file: Path):
-        with file.open("r") as f:
+        with file.open("r", encoding="utf-8") as f:
             graph = json.load(f)
             self._process_workflow(file.stem, WorkflowSource.local, graph, file)
 
@@ -203,7 +203,7 @@ class WorkflowCollection(QAbstractListModel):
 
     def import_file(self, filepath: Path):
         try:
-            with filepath.open("r") as f:
+            with filepath.open("r", encoding="utf-8") as f:
                 graph = json.load(f)
                 try:
                     ComfyWorkflow.import_graph(graph, self._node_inputs())

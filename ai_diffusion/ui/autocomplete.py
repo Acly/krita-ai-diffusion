@@ -204,7 +204,7 @@ class PromptAutoComplete:
     def _current_text(self, separators=" ()>,|{\n") -> str:
         text = self._widget.toPlainText()
         start = pos = cursor_position(text, self._widget.textCursor())
-        while pos > 0 and (text[pos - 1] not in separators or pos > 1 and text[pos - 2] == "\\"):
+        while pos > 0 and (text[pos - 1] not in separators or (pos > 1 and text[pos - 2] == "\\")):
             pos -= 1
         return text[pos:start]
 

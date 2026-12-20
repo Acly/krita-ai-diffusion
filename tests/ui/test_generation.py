@@ -228,7 +228,7 @@ async def test_generate_button_label(workflows_dir: Path):
         QTest.keyClick(dialog.search, Qt.Key.Key_Return)
         assert len(model.loras) == 1
         lora_widget = controls._lora_widgets[0]
-        assert lora_widget.strength == 0.65  # noqa
+        assert lora_widget.strength == 0.65
         first = controls._flow_layout.itemAt(0)
         assert first is not None and first.widget() is lora_widget
         controls._refresh()
@@ -240,9 +240,9 @@ async def test_generate_button_label(workflows_dir: Path):
         assert isinstance(lora_panel, LoraAdvancedPanel)
         assert controls.advanced_owner is lora_widget
         lora_widget.slider.triggerAction(QAbstractSlider.SliderAction.SliderSingleStepAdd)
-        assert lora_widget.strength == 0.7  # noqa
+        assert lora_widget.strength == 0.7
         lora_widget.slider.triggerAction(QAbstractSlider.SliderAction.SliderSingleStepSub)
-        assert lora_widget.strength == 0.65  # noqa
+        assert lora_widget.strength == 0.65
         preview_menu = LoraPreviewMenu(lora_file, lora_panel, model.document)
         assert all(action.isEnabled() for action in preview_menu.actions())
         assert not lora_panel.preview_button.isHidden()
@@ -250,9 +250,9 @@ async def test_generate_button_label(workflows_dir: Path):
         assert lora_widget.strength == 0
         assert lora_panel.strength.value() == 0
         lora_panel.strength.setValue(-125)
-        assert lora_widget.strength == -1.25  # noqa
+        assert lora_widget.strength == -1.25
         lora_panel.strength.setValue(150)
-        assert lora_widget.strength == 1.5  # noqa
+        assert lora_widget.strength == 1.5
         lora_panel.triggers.setText("fine details")
         assert lora_file.meta("lora_triggers") == "fine details"
         lora_widget.grab()

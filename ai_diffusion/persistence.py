@@ -406,7 +406,7 @@ def _serialize_custom(custom: CustomWorkspace):
 def _deserialize_custom(custom: CustomWorkspace, data: dict[str, Any], document_name: str):
     _deserialize(custom, data)
     workflow_id = data.get("workflow_id", "")
-    graph = data.get("graph", None)
+    graph = data.get("graph")
     if workflow_id and graph:
         custom.set_graph(workflow_id, graph, document_name)
         if params := data.get("params"):  # old documents, replaced by workflow_params

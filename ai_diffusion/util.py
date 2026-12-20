@@ -191,7 +191,7 @@ def encode_json(obj: Any):
 
 
 def read_json_with_comments(path: Path):
-    lines = path.read_text().splitlines()
+    lines = path.read_text(encoding="utf-8").splitlines()
     return json.loads("\n".join("" if line.strip().startswith("//") else line for line in lines))
 
 

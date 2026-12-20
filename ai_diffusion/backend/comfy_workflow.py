@@ -177,7 +177,7 @@ class ComfyWorkflow:
         if filepath.suffix != ".json":
             filepath = filepath / "workflow.json"
         filepath.parent.mkdir(parents=True, exist_ok=True)
-        with open(filepath, "w") as f:
+        with open(filepath, "w", encoding="utf-8") as f:
             json.dump(self.root, f, indent=4)
         for id, image in self.images.items():
             image.save(filepath.parent / f"{id}.png")

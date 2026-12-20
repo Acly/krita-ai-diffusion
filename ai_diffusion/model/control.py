@@ -549,7 +549,7 @@ class ControlPresets:
 
     def _read_file(self, path: Path):
         try:
-            return json.load(path.open("r"))
+            return json.load(path.open("r", encoding="utf-8"))
         except Exception as e:
             raise ValueError(f"Failed to read control layer presets file {path}: {e}") from e
 

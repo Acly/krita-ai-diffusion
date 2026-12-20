@@ -136,7 +136,7 @@ class Automation:
         """Render a widget (the ImageDiffusionWidget by default) to an image file."""
         widget = self.dock if target is None else self.find(target)
         path = Path(path)
-        if path.parent != Path(""):
+        if path.parent != Path():
             path.parent.mkdir(parents=True, exist_ok=True)
         if not widget.grab().save(str(path)):
             raise RuntimeError(f"Failed to save screenshot to {path}")

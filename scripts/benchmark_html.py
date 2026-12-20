@@ -129,7 +129,7 @@ def parse_benchmark_results(benchmark_dir: Path) -> dict[str, list[BenchmarkResu
         return results
 
     try:
-        with open(meta_path, "r") as f:
+        with open(meta_path, encoding="utf-8") as f:
             meta_data = json.load(f)
     except Exception as e:
         print(f"Error loading meta.json from {benchmark_dir}: {e}")

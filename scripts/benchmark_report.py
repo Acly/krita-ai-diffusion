@@ -369,7 +369,7 @@ def main(folder):
             strip.paste(img, (480 * i, 0))
         strip.save(out / (prefix + ".jpg"), "JPEG", quality=90)
 
-    with open(path / "results.md", "w") as f:
+    with open(path / "results.md", "w", encoding="utf-8") as f:
         f.write("# Results\n")
         for name, prefix in zip(names, prefixes):
             f.write(f"\n## {name}\n")

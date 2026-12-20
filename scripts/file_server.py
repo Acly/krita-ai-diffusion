@@ -68,7 +68,7 @@ def send_file(file: Path):
 
 async def handle(request: web.Request):
     print(f"Request: {request.path}?{request.query_string}")
-    file = files.get(request.path, None)
+    file = files.get(request.path)
     if file and file.exists():
         print(f"Sending {file}")
         try:

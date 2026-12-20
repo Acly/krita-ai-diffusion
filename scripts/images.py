@@ -55,7 +55,7 @@ def load_manifest() -> dict[str, str]:
     if not MANIFEST_FILE.exists():
         return manifest
 
-    with open(MANIFEST_FILE, "r") as f:
+    with open(MANIFEST_FILE, encoding="utf-8") as f:
         for line in f:
             line = line.strip()
             if not line or line.startswith("#"):
@@ -71,7 +71,7 @@ def load_manifest() -> dict[str, str]:
 
 def save_manifest(manifest: dict[str, str]) -> None:
     MANIFEST_FILE.parent.mkdir(parents=True, exist_ok=True)
-    with open(MANIFEST_FILE, "w") as f:
+    with open(MANIFEST_FILE, "w", encoding="utf-8") as f:
         f.writelines(
             f"{local_filepath} {sha256}\n" for local_filepath, sha256 in sorted(manifest.items())
         )

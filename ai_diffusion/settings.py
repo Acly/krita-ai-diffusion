@@ -547,7 +547,7 @@ class Settings(QObject):
 
     def save(self, path: Path | None = None):
         path = path or self.default_path
-        with open(path, "w") as file:
+        with open(path, "w", encoding="utf-8") as file:
             file.write(json.dumps(self._values, default=encode_json, indent=4))
 
     def load(self, path: Path | None = None):

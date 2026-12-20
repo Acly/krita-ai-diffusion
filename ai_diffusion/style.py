@@ -150,7 +150,7 @@ class Style(QObject):
     def load(filepath: Path):
         numtype = (int, float)
         try:
-            cfg = json.loads(filepath.read_text())
+            cfg = json.loads(filepath.read_text(encoding="utf-8"))
             style = Style(filepath)
             for name, setting in StyleSettings.__dict__.items():
                 if isinstance(setting, Setting):

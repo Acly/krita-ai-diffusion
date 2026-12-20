@@ -9,7 +9,6 @@ package = false
 [tool.ruff]
 target-version = "py310"
 line-length = 100
-preview = true
 extend-exclude = [
     "ai_diffusion/websockets",
     "ai_diffusion/debugpy",
@@ -21,6 +20,7 @@ extend-exclude = [
 ignore = ["ASYNC240", "E741", "EXE001", "BLE001", "SIM102", "T100", "TRY300"]
 
 [tool.ruff.format]
+preview = true
 docstring-code-format = false
 
 [tool.black]

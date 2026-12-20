@@ -504,7 +504,7 @@ class ModelFile(NamedTuple):
     @staticmethod
     def parse(data: dict[str, Any], parent_id: ResourceId):
         id = ResourceId.parse(data.get("id", parent_id.string))
-        sha256 = data.get("sha256", None)
+        sha256 = data.get("sha256")
         return ModelFile(Path(data["path"]), data["url"], id, sha256)
 
     def as_dict(self, with_id=True):
@@ -712,7 +712,7 @@ def update_model_checksums(models_path: Path):
                         print(f"Error computing checksum for {file['path']}: {e}")
 
     if modified:
-        with open(_models_file, "w") as f:
+        with open(_models_file, "w", encoding="utf-8") as f:
             json.dump(_models_dict, f, indent=2)
         print(f"Updated checksums written to {_models_file}")
 
@@ -729,7 +729,7 @@ def verify_model_integrity(base_dir: Path | None = None):
 
 
 def search_path(kind: ResourceKind, arch: Arch, identifier: ControlMode | UpscalerName | str):
-    return search_paths.get(resource_id(kind, arch, identifier), None)
+    return search_paths.get(resource_id(kind, arch, identifier))
 
 
 def is_required(kind: ResourceKind, arch: Arch, identifier: ControlMode | UpscalerName | str):

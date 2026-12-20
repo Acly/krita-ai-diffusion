@@ -202,7 +202,7 @@ root = Root()
 
 def _read_log(log_path: Path, last_n: int = 1000):
     try:
-        with open(log_path, "r", encoding="utf-8") as f:
+        with open(log_path, encoding="utf-8") as f:
             lines = f.readlines()[-last_n:]
             return "".join(reversed(lines))
     except Exception as e:
