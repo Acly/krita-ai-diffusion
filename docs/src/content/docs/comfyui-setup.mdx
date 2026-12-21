@@ -28,6 +28,21 @@ required.
 
   * GGUF → <ExternalLink href="https://github.com/city96/ComfyUI-GGUF">city96/ComfyUI-GGUF</ExternalLink> - support loading .gguf models.
 
+### SnapRef for Anima
+
+To [use character and style references with Anima](/control-layers/#snapref-for-anima),
+install SnapRef on the computer running ComfyUI. Start with a working Anima style.
+
+1. Download <ExternalLink href="https://github.com/ArcAnima/SnapRef">SnapRef</ExternalLink>
+   and copy the `comfyui_nodes/snapref` folder into `ComfyUI/custom_nodes/`.
+   You should have `ComfyUI/custom_nodes/snapref/__init__.py`. Keep only one copy.
+2. Download `snapref_v3.safetensors` or the smaller `snapref_v3_fp8.safetensors`
+   from <ExternalLink href="https://huggingface.co/0ppxnhximxr/snapref-v3/tree/main">SnapRef v3</ExternalLink>
+   and put the file in `ComfyUI/models/loras/`. The plugin selects the adapter
+   automatically, so leave it out of your style's LoRA list.
+3. Restart ComfyUI and reconnect Krita. Choose an Anima style and open the
+   settings of a **Reference** control layer. You should see **Reference type**.
+
 ## Required models
 Some models are _required_ for the plugin to work - you cannot connect if they
 are not found. They are used implicitly across various functionality and

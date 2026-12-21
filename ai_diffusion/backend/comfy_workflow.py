@@ -897,6 +897,40 @@ class ComfyWorkflow:
             attn_mask=mask,
         )
 
+    def apply_snapref(
+        self,
+        model: Output,
+        clip: Output,
+        vae: Output,
+        adapter: str,
+        images: list[tuple[Output, str, float]],
+        two_characters: bool,
+    ):
+        inputs: dict[str, Any] = {
+            "model": model,
+            "clip": clip,
+            "vae": vae,
+            "adapter": adapter,
+            "fidelity": 1.0,
+        }
+        if two_characters:
+            inputs["two_characters"] = True
+        if len({mode for _, mode, _ in images}) == 1:
+            for i, (image, mode, weight) in enumerate(images, 1):
+                inputs["image" if i == 1 else f"image_{i}"] = image
+                inputs[f"weight_{i}"] = weight
+            return self.add(
+                "SnapRef", 1, mode=images[0][1], ref_in_uncond=False, ref_megapixels=1.0, **inputs
+            )
+
+        for image, mode, weight in images:
+            key = "style" if mode == "style" else "character"
+            if key == "character":
+                inputs["character_mode"] = "Character" if mode == "char" else "Character & Style"
+            inputs[key if key not in inputs else key + "_2"] = image
+            inputs[key + "_strength"] = weight
+        return self.add("SnapRefMixSockets", 1, **inputs)
+
     def apply_ip_adapter_face(
         self,
         model: Output,

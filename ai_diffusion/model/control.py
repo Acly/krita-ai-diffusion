@@ -45,6 +45,7 @@ class ControlLayer(QObject, ObservableProperties):
     start = Property(0.0, persist=True)
     end = Property(1.0, persist=True)
     use_custom_strength = Property(False, persist=True, setter="set_use_custom_strength")
+    ref_mode = Property("cs", persist=True)
     is_supported = Property(True)
     is_pose_vector = Property(False)
     can_generate = Property(True)
@@ -61,6 +62,7 @@ class ControlLayer(QObject, ObservableProperties):
     start_changed = pyqtSignal(float)
     end_changed = pyqtSignal(float)
     use_custom_strength_changed = pyqtSignal(bool)
+    ref_mode_changed = pyqtSignal(str)
     is_supported_changed = pyqtSignal(bool)
     is_pose_vector_changed = pyqtSignal(bool)
     can_generate_changed = pyqtSignal(bool)
@@ -88,9 +90,11 @@ class ControlLayer(QObject, ObservableProperties):
         self._update_is_supported()
 
         self.mode_changed.connect(self._update_is_supported)
+        self.ref_mode_changed.connect(self._update_is_supported)
         model.active_style_changed.connect(self._update_is_supported)
         model.edit_mode_changed.connect(self._update_is_supported)
         model._connection.state_changed.connect(self._update_is_supported)
+        model._connection.models_changed.connect(self._update_is_supported)
         self.layer_id_changed.connect(self._update_is_pose_vector)
         model.jobs.job_finished.connect(self._update_active_job)
 
@@ -158,6 +162,10 @@ class ControlLayer(QObject, ObservableProperties):
     def error_text_short(self):
         return self._error_text_short
 
+    @property
+    def is_snapref(self):
+        return self.mode is ControlMode.reference and self._model.arch is Arch.anima
+
     def to_api(self, bounds: Bounds | None = None, time: int | None = None):
         layer = self.layer
         if not self.is_supported:
@@ -175,7 +183,7 @@ class ControlLayer(QObject, ObservableProperties):
         if self.mode.is_lines or self.mode is ControlMode.stencil:
             image.make_opaque(background=Qt.GlobalColor.white)
 
-        if self.mode.is_ip_adapter:
+        if self.mode.is_ip_adapter and not self.is_snapref:
             if self._model.arch.supports_edit:
                 if image.extent.height > extent.height:
                     w = (image.extent.width * extent.height) // image.extent.height
@@ -184,7 +192,11 @@ class ControlLayer(QObject, ObservableProperties):
                 image = Image.scale(image, self.clip_vision_extent)
 
         strength = self.strength / self.strength_multiplier
-        return ControlInput(self.mode, image, strength, (self.start, self.end))
+        control = ControlInput(self.mode, image, strength, (self.start, self.end))
+        if self.is_snapref:
+            control.ref_mode = self.ref_mode
+            control.character_mode = self._model.snapref_characters
+        return control
 
     def generate_segmentation(self):
         assert self.mode is ControlMode.segmentation
@@ -256,7 +268,15 @@ class ControlLayer(QObject, ObservableProperties):
                     self._error_text_short = _("Missing control model")
                     is_supported = False
 
-            if self.mode.is_ip_adapter and models.arch.supports_edit:
+            if self.is_snapref:
+                self.error_text = ""
+                if "SnapRef" not in models.node_inputs:
+                    self.error_text = _("Install the SnapRef custom nodes for Anima references")
+                elif not client.models.find_snapref({self.ref_mode}):
+                    self.error_text = _("No SnapRef adapter supports this reference type")
+                is_supported = not self.error_text
+                self._error_text_short = _("SnapRef unavailable") if not is_supported else ""
+            elif self.mode.is_ip_adapter and models.arch.supports_edit:
                 is_supported = True  # Reference images are merged into the conditioning context
             elif self.mode.is_ip_adapter and models.ip_adapter.find(self.mode) is None:
                 search_path = resources.search_path(ResourceKind.ip_adapter, models.arch, self.mode)
@@ -320,6 +340,7 @@ class ControlLayer(QObject, ObservableProperties):
 class ControlLayerList(QObject):
     """List of control layers for one document."""
 
+    snapref_changed = pyqtSignal()
     added = pyqtSignal(ControlLayer)
     removed = pyqtSignal(ControlLayer)
     changed = pyqtSignal()
@@ -344,6 +365,18 @@ class ControlLayerList(QObject):
     @property
     def active_region(self):
         return self._model.regions.active_or_root
+
+    @property
+    def snapref_character_count(self):
+        return sum(
+            1
+            for c in self._layers
+            if c.is_snapref
+            and c.ref_mode != "style"
+            and c.strength > 0
+            and c.is_supported
+            and self._is_mode_active(c)
+        )
 
     def for_region(self, region: Region | None):
         return [c for c in self._layers if self._is_mode_active(c) and c.region is region]
@@ -377,6 +410,10 @@ class ControlLayerList(QObject):
 
     def _append(self, control: ControlLayer):
         control.mode_changed.connect(self._update_last_mode)
+        control.mode_changed.connect(self.snapref_changed)
+        control.is_supported_changed.connect(self.snapref_changed)
+        control.strength_changed.connect(self.snapref_changed)
+        control.ref_mode_changed.connect(self.snapref_changed)
         control.region_changed.connect(self.changed)
         control.prompt_kind_changed.connect(self.changed)
         self._layers.append(control)

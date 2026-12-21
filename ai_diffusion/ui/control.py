@@ -274,6 +274,24 @@ class ControlAdvancedPanel(QFrame):
         self.strength_slider.setRange(0, 75)
         self.strength_slider.valueChanged.connect(self._set_strength)
         self.strength_label = QLabel(self)
+        self.ref_label = QLabel(_("Reference type") + ":", self)
+        self.ref_combo = QComboBox(self)
+        self.ref_combo.addItem(_("Character & Style"), "cs")
+        self.ref_combo.addItem(_("Character"), "char")
+        self.ref_combo.addItem(_("Style"), "style")
+        self.ref_combo.setToolTip(
+            _("Style-only layers do not count as characters. SnapRef applies to the entire image.")
+        )
+        self.character_label = QLabel(_("Characters") + ":", self)
+        self.character_combo = QComboBox(self)
+        self.character_combo.addItem(_("Auto"), "auto")
+        self.character_combo.addItem(_("Same character"), "same")
+        self.character_combo.addItem(_("Two characters"), "two")
+        self.character_combo.setToolTip(
+            _(
+                "Applies to all references in this document. Auto uses two characters with exactly two active character references on SnapRef v3. With one reference in Two characters mode, describe the other character in the prompt."
+            )
+        )
         self.range_label = QLabel(_("Range") + ":", self)
         self.range_slider = IntervalSlider(0, 20, 0, 20, self)
         self.range_start_label = QLabel(self)
@@ -313,6 +331,10 @@ class ControlAdvancedPanel(QFrame):
         layout.addWidget(self.range_start_label, 3, 1)
         layout.addWidget(self.range_slider, 3, 2)
         layout.addWidget(self.range_end_label, 3, 3, right)
+        layout.addWidget(self.ref_label, 4, 0)
+        layout.addWidget(self.ref_combo, 4, 1, 1, 3)
+        layout.addWidget(self.character_label, 5, 0)
+        layout.addWidget(self.character_combo, 5, 1, 1, 3)
         layout.setColumnStretch(2, 1)
 
         row_height = max(
@@ -326,6 +348,10 @@ class ControlAdvancedPanel(QFrame):
 
         self._connections = [
             bind_combo(self.control, "mode", self.mode_combo),
+            bind_combo(self.control, "ref_mode", self.ref_combo),
+            bind_combo(owner.list_widget.model, "snapref_characters", self.character_combo),
+            self.control.ref_mode_changed.connect(self._update_visibility),
+            root.active_model.active_style_changed.connect(self._update_visibility),
             self.control.region_changed.connect(self._update_region_link),
             owner.control_list.changed.connect(self._update_region_link),
             self.control.layer_id_changed.connect(self._update_layer),
@@ -446,13 +472,22 @@ class ControlAdvancedPanel(QFrame):
             button.setEnabled(supported and self.control.can_generate)
         self.strength_slider.setEnabled(supported)
         self.range_slider.setEnabled(supported)
+        snapref = self.control.is_snapref
+        self.strength_slider.blockSignals(True)
+        self.strength_slider.setMaximum(100 if snapref else 75)
+        self.strength_slider.blockSignals(False)
+        self._update_strength()
+        self.ref_label.setVisible(snapref)
+        self.ref_combo.setVisible(snapref)
+        for widget in (self.character_label, self.character_combo):
+            widget.setVisible(snapref and self.control.ref_mode != "style")
         for widget in (
             self.range_label,
             self.range_slider,
             self.range_start_label,
             self.range_end_label,
         ):
-            widget.setVisible(self.control.has_range)
+            widget.setVisible(self.control.has_range and not snapref)
         self.updateGeometry()
 
     def _job_changed(self, active: bool):
@@ -766,6 +801,9 @@ class ControlListWidget(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(2)
         layout.addWidget(self._items)
+        self.snapref_warning = WarningLabel(self)
+        self.snapref_warning.text.setWordWrap(True)
+        layout.addWidget(self.snapref_warning)
         layout.addLayout(self._details_layout)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         self.model = model
@@ -818,9 +856,32 @@ class ControlListWidget(QWidget):
             model.added.connect(self._add_widget),
             model.removed.connect(self._remove_widget),
             model.changed.connect(self._refresh),
+            model.added.connect(self._update_snapref_warning),
+            model.removed.connect(self._update_snapref_warning),
+            model.changed.connect(self._update_snapref_warning),
+            model.snapref_changed.connect(self._update_snapref_warning),
+            document_model.snapref_characters_changed.connect(self._update_snapref_warning),
             document_model.loras_changed.connect(self._refresh_loras),
         ]
         self._flow_layout.invalidate()
+        self._update_snapref_warning()
+
+    def _update_snapref_warning(self):
+        mode = self.model.snapref_characters
+        if self._model.snapref_character_count <= 2 or mode == "same":
+            self.snapref_warning.hide()
+        elif mode == "two":
+            self.snapref_warning.show_message(
+                "",
+                _(
+                    "Mute extra character references or select Same character. SnapRef supports two distinct characters at most."
+                ),
+            )
+        else:
+            self.snapref_warning.show_message(
+                "",
+                _("Auto treats three or more character references as views of the same character."),
+            )
 
     @property
     def advanced_owner(self):

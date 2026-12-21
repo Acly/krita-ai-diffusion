@@ -148,6 +148,7 @@ class DocumentModel(QObject, ObservableProperties):
     batch_count = Property(1, persist=True)
     seed = Property(0, persist=True)
     fixed_seed = Property(False, persist=True)
+    snapref_characters = Property("auto", persist=True)
     resolution_multiplier = Property(1.0, persist=True)
     queue_mode = Property(QueueMode.back, persist=True)
     translation_enabled = Property(True, persist=True)
@@ -166,6 +167,7 @@ class DocumentModel(QObject, ObservableProperties):
     batch_count_changed = pyqtSignal(int)
     seed_changed = pyqtSignal("qlonglong")  # C int would truncate seeds above 2**31
     fixed_seed_changed = pyqtSignal(bool)
+    snapref_characters_changed = pyqtSignal(str)
     resolution_multiplier_changed = pyqtSignal(float)
     queue_mode_changed = pyqtSignal(QueueMode)
     translation_enabled_changed = pyqtSignal(bool)

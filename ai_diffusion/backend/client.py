@@ -215,6 +215,8 @@ class ClientModels:
         self.loras: list[str] = []
         self.upscalers: list[str] = []
         self.node_inputs = ComfyObjectInfo({})
+        self.snapref_adapters: dict[str, set[str]] = {}
+        self.snapref_duo_modes: set[str] = set()
         self.resources: dict[str, str | None] = {}
 
     @staticmethod
@@ -228,6 +230,25 @@ class ClientModels:
         models.upscalers = data.get("upscalers", [])
         models.resources = data.get("resources", {})
         return models
+
+    def find_snapref(self, modes: set[str], two_characters=False):
+        mix = len(modes) > 1
+        node = "SnapRefMixSockets" if mix else "SnapRef"
+        inputs = self.node_inputs.inputs(node)
+        if not inputs:
+            return None
+        if two_characters and (
+            "two_characters" not in inputs
+            or not ({"mix"} if mix else modes) <= self.snapref_duo_modes
+        ):
+            return None
+        required = modes | ({"duo"} if two_characters else set())
+        candidates = (
+            name
+            for name in self.node_inputs.options(node, "adapter")
+            if required <= self.snapref_adapters.get(name, set())
+        )
+        return max(candidates, key=lambda name: len(self.snapref_adapters[name]), default=None)
 
     def resource(
         self, kind: ResourceKind, identifier: ControlMode | UpscalerName | str, arch: Arch

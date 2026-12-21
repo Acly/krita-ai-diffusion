@@ -93,6 +93,60 @@ some freedom to deviate from the input.
 
 You can also add references [directly in the prompt text!](prompts#reference-layers)
 
+#### SnapRef for Anima
+
+Use a drawing of a character to put them in a new scene. You'll need an Anima
+style and [SnapRef installed in ComfyUI](/comfyui-setup/#snapref-for-anima).
+
+<Steps>
+1. Choose an Anima style. Put your character drawing on its own paint layer
+   and select that layer. You can hide it to keep it off the canvas.
+2. Click <PluginIcon name="control-add" text="Add control layer" /> and choose
+   **Reference**. Click the control thumbnail to open its settings.
+3. Leave **Reference type** on **Character & Style** and **Characters** on
+   **Auto**. Describe the new scene, for example
+   `1girl, reading a map at a rainy train station, evening light`, and click **Generate**.
+</Steps>
+
+![Anima Reference settings showing the layer, strength, reference type and character options](../../assets/control-layers/snapref.png)
+
+**Reference type** controls what each layer contributes to the whole image.
+
+| Choose | Take from the layer | Describe in the prompt |
+| --- | --- | --- |
+| **Character & Style** | Character and drawing style | Scene and action |
+| **Character** | Character | Scene, action and art style |
+| **Style** | Drawing style | Subject, scene and action |
+
+For style alone, choose **Reference** first, then set **Reference type** to
+**Style**. The **Characters** menu appears only on character references.
+
+**One character or two?** The **Characters** setting applies to the whole
+document. Set **Strength** to zero to temporarily exclude a layer. Hiding
+the paint layer in Krita keeps the reference active.
+
+* **Auto** uses two distinct characters with exactly two active character
+  references and a compatible v3 adapter. Otherwise it treats the references
+  as views of one character. Style-only layers don't count.
+* **Same character** keeps a portrait and a full-body drawing of the same
+  person together. Choose this when using two views of one character.
+* **Two characters** requires v3. Use one layer per character and the same
+  **Reference type** for both. Try `2girls, playing chess in a café`.
+  With one reference, describe the second character in the prompt.
+
+**Mix a character and a style.** Add a **Reference** control for each drawing.
+Set the portrait to **Character** and the artwork to **Style**. Try
+`1girl, cycling through a field of sunflowers`. Adjust the style layer's
+**Strength** to change how strongly the artwork influences the result.
+
+<Aside type="tip" title="If generation stops with a reference warning">
+  With one reference type, use up to three images. Mix accepts up to eight
+  images in total. In Mix, match the strength of all character layers and
+  use one strength for all style layers. The two groups can have different
+  strengths. Use at most two image sizes per group. For two distinct
+  characters, keep just one image per character.
+</Aside>
+
 #### <PluginIcon name="control-style" simple /> Style / <PluginIcon name="control-composition" simple /> Composition
 
 Similar to reference, but focuses on taking only the style (or composition) from
