@@ -163,29 +163,17 @@ def select_current_parenthesis_block(
     # Ensure cursor position is within valid range
     cursor_pos = max(0, min(cursor_pos, len(text)))
 
-    # Find the nearest '(' before the cursor
-    start = -1
-    for open_bracket in open_brackets:
-        start = max(start, text.rfind(open_bracket, 0, cursor_pos))
+    # The first pair closed around the cursor is the innermost enclosing block.
+    starts = []
+    for i, char in enumerate(text):
+        if char in open_brackets:
+            starts.append(i)
+        elif char in close_brackets and starts:
+            start = starts.pop()
+            if start < cursor_pos <= i:
+                return start, i + 1
 
-    # If '(' is found, find the corresponding ')' after the cursor
-    end = -1
-    if start != -1:
-        open_parens = 1
-        for i in range(start + 1, len(text)):
-            if text[i] in open_brackets:
-                open_parens += 1
-            elif text[i] in close_brackets:
-                open_parens -= 1
-                if open_parens == 0:
-                    end = i
-                    break
-
-    # Return the indices only if both '(' and ')' are found
-    if start != -1 and end >= cursor_pos:
-        return start, end + 1
-    else:
-        return None
+    return None
 
 
 def select_current_word(text: str, cursor_pos: int) -> tuple[int, int]:

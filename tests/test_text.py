@@ -401,3 +401,9 @@ class TestSelectOnCursorPos:
         assert select_on_cursor_pos("(foo:1.3), bar, baz", 1) == (0, 9)
         assert select_on_cursor_pos("foo, (bar:1.1), baz", 6) == (5, 14)
         assert select_on_cursor_pos("foo, (bar:1.1) <bar:baz:1.0>", 16) == (15, 28)
+
+        prompt = "((red:1.3) fox:1.2), sky"
+        assert select_on_cursor_pos(prompt, prompt.index("red")) == (1, 10)
+        assert select_on_cursor_pos(prompt, prompt.index("fox")) == (0, 19)
+        assert select_on_cursor_pos(prompt, prompt.index("1.2")) == (0, 19)
+        assert select_on_cursor_pos(prompt, prompt.index("sky")) == (21, 24)
