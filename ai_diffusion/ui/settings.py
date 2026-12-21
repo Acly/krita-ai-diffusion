@@ -519,6 +519,7 @@ class ConnectionSettings(SettingsTab):
         connection_layout.addLayout(server_layout)
 
         self._connection_status = QLabel(self._connection_widget)
+        self._connection_status.setWordWrap(True)
         self._supported_workloads = QLabel(self._connection_widget)
         self._supported_workloads.setWordWrap(True)
         self._supported_workloads.setTextFormat(Qt.TextFormat.RichText)
