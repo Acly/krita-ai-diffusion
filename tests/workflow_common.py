@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 import pytest
@@ -21,7 +22,7 @@ files = FileLibrary(FileCollection(), FileCollection())
 
 
 async def connect_local():
-    client = ComfyClient(ComfyClient.default_url)
+    client = ComfyClient(os.environ.get("COMFY_URL", ComfyClient.default_url))
     await client.connect()
     async for _ in client.discover_models(refresh=False):
         pass
