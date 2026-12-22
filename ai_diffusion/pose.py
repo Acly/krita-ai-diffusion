@@ -1,5 +1,3 @@
-import operator
-from functools import reduce
 from typing import NamedTuple
 
 from PyQt6.QtCore import QPointF
@@ -266,6 +264,7 @@ class Shape:
 class Pose:
     people_count: int
     joints: dict[JointIndex, Point]
+    face_points: dict[int, list[Point]]
 
     _extent: Extent
     _stroke_width = 4.0
@@ -276,10 +275,12 @@ class Pose:
         extent: Extent,
         people_count=0,
         joint_positions: dict[JointIndex, Point] | None = None,
+        face_points: dict[int, list[Point]] | None = None,
     ):
         self.extent = extent
         self.people_count = people_count
         self.joints = joint_positions or {}
+        self.face_points = face_points or {}
 
     @staticmethod
     def create_default(extent: Extent, person=0):
@@ -317,6 +318,10 @@ class Pose:
                 if confidence > 0.1
             }
 
+        def parse_face_keypoints(keypoints: list[float]):
+            assert len(keypoints) % 3 == 0, "Invalid keypoint count in OpenPose JSON"
+            return [Point(x, y) for x, y, confidence in batched(keypoints, 3) if confidence > 0.1]
+
         def parse_person(person: int, keypoints: dict):
             result = {}
             if right_hand := keypoints.get("hand_right_keypoints_2d"):
@@ -328,12 +333,22 @@ class Pose:
             return result
 
         people = pose.get("people", [])
-        poses = (parse_person(i, p) for i, p in enumerate(people))
-        return Pose(extent, len(people), reduce(operator.ior, poses, {}))
+        joints = {}
+        face_points = {}
+        for person, keypoints in enumerate(people):
+            joints |= parse_person(person, keypoints)
+            if face := keypoints.get("face_keypoints_2d"):
+                if points := parse_face_keypoints(face):
+                    face_points[person] = points
+        return Pose(extent, len(people), joints, face_points)
 
     def scale(self, target: Extent):
         s = Point(target.width / self.extent.width, target.height / self.extent.height)
         self.joints = {i: Point(p.x * s.x, p.y * s.y) for i, p in self.joints.items()}
+        self.face_points = {
+            person: [Point(p.x * s.x, p.y * s.y) for p in points]
+            for person, points in self.face_points.items()
+        }
         self.extent = target
 
     def update(self, shapes: list[Shape], resolution=1.0):
@@ -416,6 +431,12 @@ class Pose:
         for index, position in self.joints.items():
             svg += self._draw_joint(index, position)
 
+        for person, points in self.face_points.items():
+            svg += f'<g id="P{person:02d}_FACE">'
+            for i, position in enumerate(points):
+                svg += self._draw_face_point(person, i, position)
+            svg += "</g>"
+
         return svg + "</svg>"
 
     @property
@@ -444,4 +465,10 @@ class Pose:
         return (
             f'<circle id="{index.id}" cx="{pos.x}" cy="{pos.y}" r="{self._radius}"'
             f' fill="#{colors[index.joint]}"/>'
+        )
+
+    def _draw_face_point(self, person: int, index: int, pos: Point):
+        return (
+            f'<circle id="P{person:02d}_F{index:02d}" cx="{pos.x}" cy="{pos.y}"'
+            f' r="{self._radius * 0.5}" fill="#ffffff"/>'
         )
