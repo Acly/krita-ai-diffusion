@@ -46,7 +46,8 @@ def test_connected_bones():
     assert get_connected_bones(1) == [0, 1, 6, 9, 12]
     assert get_connected_bones(2) == [0, 2]
     assert get_connected_bones(3) == [2, 3]
-    assert get_connected_bones(4) == [3]
+    assert get_connected_bones(4) == [3, 17, 21, 25, 29, 33]
+    assert get_connected_bones(18) == [17, 18]
 
 
 def test_pose_from_json():

@@ -388,6 +388,7 @@ class PoseLayers:
         self, layer: krita.VectorLayer, shapes: list[krita.Shape], pose: Pose, resolution: float
     ):
         changes = pose.update(shapes, resolution)  # type: ignore
+        print(f"updates {len(shapes)} shapes, changes={changes}")
         if changes:
             shapes = layer.addShapesFromSvg(changes)
             for shape in shapes:

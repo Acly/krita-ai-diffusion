@@ -1296,7 +1296,10 @@ class ComfyWorkflow:
         if self._run_mode is ComfyRunMode.runtime:
             # use smaller model, but it requires onnxruntime, see #630
             mdls["bbox_detector"] = "yolo_nas_l_fp16.onnx"
-        return self.add("DWPreprocessor", 1, image=image, resolution=resolution, **feat, **mdls)
+        result, _keypoints = self.add(
+            "DWPreprocessor", 2, image=image, resolution=resolution, **feat, **mdls
+        )
+        return result
 
     def easy_cache(self, model: Output, arch: Arch):
         threshold = 0.2 if arch.is_sdxl_like else 0.12

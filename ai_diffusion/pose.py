@@ -37,7 +37,36 @@ body_parts = [
     "REar",  # 16
     "LEar",  # 17
 ]
-joint_count = len(body_parts)
+body_joint_count = len(body_parts)
+
+hand_parts = [
+    "Thumb1",  # 1
+    "Thumb2",  # 2
+    "Thumb3",  # 3
+    "Thumb4",  # 4
+    "Index1",  # 5
+    "Index2",  # 6
+    "Index3",  # 7
+    "Index4",  # 8
+    "Middle1",  # 9
+    "Middle2",  # 10
+    "Middle3",  # 11
+    "Middle4",  # 12
+    "Ring1",  # 13
+    "Ring2",  # 14
+    "Ring3",  # 15
+    "Ring4",  # 16
+    "Pinky1",  # 17
+    "Pinky2",  # 18
+    "Pinky3",  # 19
+    "Pinky4",  # 20
+]
+hand_joint_count = len(hand_parts)
+right_wrist = body_parts.index("RWrist")
+left_wrist = body_parts.index("LWrist")
+right_hand_offset = body_joint_count
+left_hand_offset = right_hand_offset + hand_joint_count
+joint_count = body_joint_count + 2 * hand_joint_count
 
 default_positions = [
     Point(153, 107),  # Nose
@@ -60,7 +89,7 @@ default_positions = [
     Point(174, 105),  # LEar
 ]
 
-bone_connection = [
+body_bone_connection = [
     (1, 2),  # 0
     (1, 5),  # 1
     (2, 3),  # 2
@@ -79,9 +108,57 @@ bone_connection = [
     (0, 15),  # 15
     (15, 17),  # 16
 ]
+assert len(body_bone_connection) == body_joint_count - 1
+
+hand_bone_connection = [
+    (0, 1),
+    (1, 2),
+    (2, 3),
+    (3, 4),
+    (0, 5),
+    (5, 6),
+    (6, 7),
+    (7, 8),
+    (0, 9),
+    (9, 10),
+    (10, 11),
+    (11, 12),
+    (0, 13),
+    (13, 14),
+    (14, 15),
+    (15, 16),
+    (0, 17),
+    (17, 18),
+    (18, 19),
+    (19, 20),
+]
+
+
+def _map_hand_joint(joint: int, wrist: int, offset: int):
+    return wrist if joint == 0 else offset + joint - 1
+
+
+body_bone_count = len(body_bone_connection)
+bone_connection = (
+    body_bone_connection
+    + [
+        (
+            _map_hand_joint(a, right_wrist, right_hand_offset),
+            _map_hand_joint(b, right_wrist, right_hand_offset),
+        )
+        for a, b in hand_bone_connection
+    ]
+    + [
+        (
+            _map_hand_joint(a, left_wrist, left_hand_offset),
+            _map_hand_joint(b, left_wrist, left_hand_offset),
+        )
+        for a, b in hand_bone_connection
+    ]
+)
 assert len(bone_connection) == joint_count - 1
 
-colors = [
+body_colors = [
     "ff0000",
     "ff5500",
     "ffaa00",
@@ -101,7 +178,31 @@ colors = [
     "ff00aa",
     "ff0055",
 ]
-assert len(body_parts) == joint_count
+hand_colors = [
+    "640000",
+    "960000",
+    "c80000",
+    "ff0000",
+    "646400",
+    "969600",
+    "c8c800",
+    "ffff00",
+    "006432",
+    "00964b",
+    "00c864",
+    "00ff7d",
+    "006464",
+    "009696",
+    "00c8c8",
+    "00ffff",
+    "640064",
+    "960096",
+    "c800c8",
+    "ff00ff",
+]
+colors = body_colors + hand_colors + hand_colors
+assert len(body_colors) == body_joint_count
+assert len(colors) == joint_count
 
 
 class JointIndex(NamedTuple):
@@ -195,16 +296,39 @@ class Pose:
             pose = pose[0]  # Newer version of DWPose return a list of pose dicts
         extent = Extent(pose["canvas_width"], pose["canvas_height"])
 
-        def parse_keypoints(person: int, keypoints: list[float]):
-            assert len(keypoints) // 3 == joint_count, "Invalid keypoint count in OpenPose JSON"
+        def parse_keypoints(
+            person: int,
+            keypoints: list[float],
+            offset=0,
+            count=body_joint_count,
+        ):
+            assert len(keypoints) // 3 == count, "Invalid keypoint count in OpenPose JSON"
             return {
-                JointIndex(person, joint): Point(x, y)
+                JointIndex(person, joint + offset): Point(x, y)
                 for joint, (x, y, confidence) in enumerate(batched(keypoints, 3))
                 if confidence > 0.1
             }
 
+        def parse_hand_keypoints(person: int, keypoints: list[float], wrist: int, offset: int):
+            assert len(keypoints) // 3 == 21, "Invalid keypoint count in OpenPose JSON"
+            return {
+                JointIndex(person, wrist if joint == 0 else offset + joint - 1): Point(x, y)
+                for joint, (x, y, confidence) in enumerate(batched(keypoints, 3))
+                if confidence > 0.1
+            }
+
+        def parse_person(person: int, keypoints: dict):
+            result = {}
+            if right_hand := keypoints.get("hand_right_keypoints_2d"):
+                result |= parse_hand_keypoints(person, right_hand, right_wrist, right_hand_offset)
+            if left_hand := keypoints.get("hand_left_keypoints_2d"):
+                result |= parse_hand_keypoints(person, left_hand, left_wrist, left_hand_offset)
+            if body := keypoints.get("pose_keypoints_2d"):
+                result |= parse_keypoints(person, body)
+            return result
+
         people = pose.get("people", [])
-        poses = (parse_keypoints(i, p.get("pose_keypoints_2d", [])) for i, p in enumerate(people))
+        poses = (parse_person(i, p) for i, p in enumerate(people))
         return Pose(extent, len(people), reduce(operator.ior, poses, {}))
 
     def scale(self, target: Extent):
@@ -305,9 +429,14 @@ class Pose:
         self._radius = self._stroke_width
 
     def _draw_bone(self, index: BoneIndex, a: Point, b: Point):
+        color = (
+            colors[index.bone]
+            if index.bone < body_bone_count
+            else colors[bone_connection[index.bone][1]]
+        )
         return (
             f'<line id="{index.id}" x1="{a.x}" y1="{a.y}" x2="{b.x}" y2="{b.y}"'
-            f' stroke="#{colors[index.bone]}" stroke-width="{self._stroke_width}"'
+            f' stroke="#{color}" stroke-width="{self._stroke_width}"'
             ' stroke-opacity="0.6"/>'
         )
 
