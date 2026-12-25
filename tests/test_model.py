@@ -586,6 +586,42 @@ async def test_job_queued_progress_error(workflows_dir: Path):
 
 
 @qtapp
+async def test_control_layer_active_job(workflows_dir: Path):
+    """A control layer is only busy while the job that generates its image is queued or running."""
+    krita_doc = Krita.instance().openDocument("test")
+    async with _model_env(krita_doc, workflows_dir) as (model, client):
+        control = model.control.emplace()
+        control.mode = ControlMode.depth
+
+        outcomes = [
+            (ClientEvent.finished, JobState.finished),
+            (ClientEvent.interrupted, JobState.cancelled),
+            (ClientEvent.error, JobState.cancelled),
+        ]
+        for i, (event, state) in enumerate(outcomes):
+            control.generate()
+            assert control.has_active_job
+            await _wait_for_enqueue(client, i + 1)
+            job = model.jobs[-1]
+            client.push(ClientMessage(ClientEvent.queued, f"mock-job-{i}"))
+            await _wait_for_job_state(job, JobState.executing)
+            assert control.has_active_job
+            client.push(ClientMessage(event, f"mock-job-{i}"))
+            await _wait_for_job_state(job, state)
+            assert not control.has_active_job
+
+        control.generate()
+        await _wait_for_enqueue(client, len(outcomes) + 1)
+        assert control.has_active_job
+        model.cancel(queued=True)
+        assert not control.has_active_job
+
+        krita_doc._color_depth = "U16"  # ty: ignore[missing-attribute]  no job is created
+        control.generate()
+        assert not control.has_active_job
+
+
+@qtapp
 async def test_job_disconnect_reconnect(workflows_dir: Path):
     """Sporadic disconnect during generation: the first job's result is lost but its state is
     cleaned up (cancelled) when a second job completes successfully after reconnecting."""
