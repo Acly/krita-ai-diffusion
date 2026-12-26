@@ -92,7 +92,7 @@ class ControlLayer(QObject, ObservableProperties):
         model.edit_mode_changed.connect(self._update_is_supported)
         model._connection.state_changed.connect(self._update_is_supported)
         self.layer_id_changed.connect(self._update_is_pose_vector)
-        model.jobs.job_finished.connect(self._update_active_job)
+        model.jobs.count_changed.connect(self._update_active_job)
 
     @property
     def layer(self):
@@ -238,7 +238,7 @@ class ControlLayer(QObject, ObservableProperties):
 
     def generate(self):
         self._generate_job = self._model.generate_control_layer(self)
-        self.has_active_job = True
+        self._update_active_job()
 
     def _update_is_supported(self):
         is_supported = True
@@ -311,10 +311,12 @@ class ControlLayer(QObject, ObservableProperties):
     def _update_active_job(self):
         from .jobs import JobState
 
-        active = not (self._generate_job is None or self._generate_job.state is JobState.finished)
-        if self.has_active_job and not active:
-            self._job = None  # job done
-        self.has_active_job = active
+        job = self._generate_job
+        self.has_active_job = (
+            job is not None
+            and job in self._model.jobs
+            and job.state in [JobState.queued, JobState.executing]
+        )
 
 
 class ControlLayerList(QObject):
