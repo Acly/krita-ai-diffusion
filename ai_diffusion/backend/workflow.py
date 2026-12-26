@@ -539,12 +539,14 @@ def encode_prompt(
             if ref := next((c for c in cond.all_control if c.mode in krea2_edit_modes), None):
                 # Ostris or Identity Edit LoRA, image reference has original size
                 ref_image = ref.image.load(w)
-                prompt = w.text_encode_krea2_inpaint(clip.model, None, ref_image, positive)
+                prompt = w.text_encode_krea2_inpaint(clip.model, ref_image, positive)
                 prompt = w.reference_latent(prompt, vae_encode(w, vae, ref_image, tiled_vae))
             elif any(c.mode is ControlMode.inpaint for c in cond.all_control):
                 # Inpaint via AnyPaint LoRA, downscaled reference image with aligned position grid
                 assert image is not None, "Krea 2 inpaint requires a pre-filled image"
-                prompt = w.text_encode_krea2_inpaint(clip.model, vae, image, positive)
+                ref_image = w.scale_longest(image, size=384)
+                prompt = w.text_encode_krea2_inpaint(clip.model, ref_image, positive)
+                prompt = w.reference_latent(prompt, vae_encode(w, vae, ref_image, tiled_vae))
             if prompt is not None:
                 negative = cond.negative.encode(w, clip) if cond.negative else prompt
                 return ConditioningOutput(prompt, negative), None

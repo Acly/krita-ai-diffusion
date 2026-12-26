@@ -925,6 +925,7 @@ recommended_resource_ids = [
     ResourceId(ResourceKind.lora, Arch.flux, "turbo"),
     ResourceId(ResourceKind.model_patch, Arch.zimage, ControlMode.universal),
     ResourceId(ResourceKind.model_patch, Arch.zimage, ControlMode.blur),
+    ResourceId(ResourceKind.lora, Arch.krea2, ControlMode.inpaint),
     ResourceId(ResourceKind.lora, Arch.krea2, ControlMode.universal),
     ResourceId(ResourceKind.lora, Arch.krea2, ControlMode.face),
     ResourceId(ResourceKind.lora, Arch.krea2, ControlMode.pose),

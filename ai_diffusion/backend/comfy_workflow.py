@@ -678,13 +678,12 @@ class ComfyWorkflow:
         )
 
     def text_encode_krea2_inpaint(
-        self, clip: Output, vae: Output | None, image: Output, prompt: str | Output, target_size=384
+        self, clip: Output, image: Output, prompt: str | Output, target_size=384
     ):
         return self.add(
             "INPAINT_TextEncodeKrea2Inpaint",
             1,
             clip=clip,
-            vae=vae,
             image=image,
             prompt=prompt,
             target_size=target_size,
@@ -1053,6 +1052,15 @@ class ComfyWorkflow:
             upscale_method=method,
             crop="disabled",
         )
+
+    def scale_longest(self, image: Output, size: int, method="area"):
+        args = {
+            "input": image,
+            "resize_type": "scale longer dimension",
+            "resize_type.longer_size": size,
+            "scale_method": method,
+        }
+        return self.add("ResizeImageMaskNode", 1, **args)
 
     def scale_control_image(self, image: Output, extent: Extent):
         return self.add(
