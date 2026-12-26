@@ -1039,8 +1039,9 @@ class ServerWidget(QWidget):
                 await self._server.install(self._handle_progress)
             self._custom_tab.update_installed()
 
-            if len(self.selected_models) > 0:
-                await self._server.download(self.selected_models, self._handle_progress)
+            # Repair installs may start before either tab has emitted a selection change.
+            models = self.selected_models or self._custom_tab.selected_models
+            await self._server.download(models, self._handle_progress)
 
             self.selected_models = []
             self._custom_tab.update_installed()
