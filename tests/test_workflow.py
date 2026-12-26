@@ -834,14 +834,15 @@ def test_style_composition_sdxl(qtapp, client):
     run_and_save(qtapp, client, job, "test_style_composition")
 
 
-@pytest.mark.parametrize("sdver", [Arch.sd15, Arch.sdxl])
-def test_ip_adapter_face(qtapp, client, sdver):
-    extent = Extent(650, 650) if sdver == Arch.sd15 else Extent(1024, 1024)
+@pytest.mark.parametrize("arch", [Arch.sd15, Arch.sdxl, Arch.krea2])
+def test_character_reference(qtapp, client, arch):
+    extent = Extent(650, 650) if arch == Arch.sd15 else Extent(1024, 1024)
     image = Image.load(image_dir / "face.webp")
     cond = ConditioningInput("portrait photo of a woman at a garden party")
     cond.control = [ControlInput(ControlMode.face, image, 0.9)]
-    job = create(WorkflowKind.generate, client, canvas=extent, cond=cond)
-    run_and_save(qtapp, client, job, f"test_ip_adapter_face_{sdver.name}")
+    style = default_style(client, arch)
+    job = create(WorkflowKind.generate, client, style=style, canvas=extent, cond=cond)
+    run_and_save(qtapp, client, job, f"test_character_reference_{arch.name}")
 
 
 def test_upscale_simple(qtapp, client: Client):

@@ -535,11 +535,12 @@ def encode_prompt(
         if arch is Arch.krea2:
             prompt = None
             positive = cond.positive.prepare(w, cond.style_prompt)
-            if pose := next((c for c in cond.all_control if c.mode is ControlMode.pose), None):
-                # Pose control via Ostris Edit LoRA, image reference has original size
-                pose_image = pose.image.load(w)
-                prompt = w.text_encode_krea2_inpaint(clip.model, None, pose_image, positive)
-                prompt = w.reference_latent(prompt, vae_encode(w, vae, pose_image, tiled_vae))
+            krea2_edit_modes = {ControlMode.face, ControlMode.pose}
+            if ref := next((c for c in cond.all_control if c.mode in krea2_edit_modes), None):
+                # Ostris or Identity Edit LoRA, image reference has original size
+                ref_image = ref.image.load(w)
+                prompt = w.text_encode_krea2_inpaint(clip.model, None, ref_image, positive)
+                prompt = w.reference_latent(prompt, vae_encode(w, vae, ref_image, tiled_vae))
             elif any(c.mode is ControlMode.inpaint for c in cond.all_control):
                 # Inpaint via AnyPaint LoRA, downscaled reference image with aligned position grid
                 assert image is not None, "Krea 2 inpaint requires a pre-filled image"
@@ -622,7 +623,9 @@ def apply_control(
     control_lora: ControlMode | None = None
     is_illu = models.arch in [Arch.illu, Arch.illu_v]
 
-    for control in (c for c in control_layers if c.mode.is_control_net):
+    for control in control_layers:
+        if not (control.mode.is_control_net or models.arch is Arch.krea2):
+            continue
         image = control.image.load(w, shape)
         if control.mode is ControlMode.inpaint and (models.arch is Arch.sd15 or is_illu):
             assert control.mask is not None, "Inpaint control requires a mask"
@@ -663,13 +666,17 @@ def apply_control(
                     _("The following control layers cannot be used together:")
                     + f" {control_lora.text}, {control.mode.text}"
                 )
-            control_lora = control.mode
-            model = w.load_lora_model(model, cn_model, control.strength)
+            model = w.load_lora_model(model, cn_model, min(1.0, control.strength))
             if models.arch is Arch.krea2 and control.mode is ControlMode.inpaint:
                 model = w.patch_krea2_inpaint(model, mode="anypaint")
             elif models.arch is Arch.krea2 and control.mode is ControlMode.pose:
                 model = w.patch_krea2_inpaint(model, mode="ostris_edit")
+            elif models.arch is Arch.krea2 and control.mode is ControlMode.face:
+                model = w.patch_krea2_inpaint(
+                    model, mode="identity_edit", strength=2.0 * control.strength
+                )
             elif models.arch.is_flux_like:  # flux depth/canny control lora (to be removed?)
+                control_lora = control.mode
                 prompt, __ = w.instruct_pix_to_pix_conditioning(prompt, vae, image)
             continue
         else:
@@ -1680,7 +1687,7 @@ def prepare(
     i.models.loras += _get_sampling_lora(style, is_live, model_set, models)
     all_control = cond.control + [c for r in cond.regions for c in r.control]
     face_weight = median_or_zero(c.strength for c in all_control if c.mode is ControlMode.face)
-    if face_weight > 0:
+    if (arch is Arch.sd15 or arch.is_sdxl_like) and face_weight > 0:
         i.models.loras.append(LoraInput(model_set.lora["face"], 0.65 * face_weight))
 
     if kind is WorkflowKind.generate:

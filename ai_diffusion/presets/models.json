@@ -771,6 +771,17 @@
           "sha256": "0ddc3aafce4abdf7af3309b2f00c1bacdf15df1f2b4fb7adc9ff71795da90ecf"
         }
       ]
+    },
+    {
+      "id": "lora-face-krea2",
+      "name": "Reference Edit (Krea 2)",
+      "files": [
+        {
+          "path": "models/loras/krea2_identity_edit_v1_2_r64.safetensors",
+          "url": "https://huggingface.co/conradlocke/krea2-identity-edit/resolve/main/krea2_identity_edit_v1_2_r64.safetensors",
+          "sha256": "f794b47142555c929cf536a2f1e4f335174b9aedbb08572b07d45814d4242423"
+        }
+      ]
     }
   ],
   "prefetch": [
