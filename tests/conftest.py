@@ -201,6 +201,13 @@ class CloudService:
             stdout=self.coord_log,
             stderr=asyncio.subprocess.STDOUT,
         )
+        for _ in range(120):
+            if await self.check(f"{self.url}/health"):
+                return
+            if self.coord_proc.returncode is not None:
+                raise RuntimeError("Coordinator exited during startup")
+            await asyncio.sleep(0.25)
+        raise TimeoutError("Coordinator did not become ready")
 
     def read_worker_config(self) -> dict[str, Any]:
         if self.enabled:
