@@ -1089,8 +1089,12 @@ class ServerWidget(QWidget):
                 await self._server.install(self._handle_progress)
             self._custom_tab.update_installed()
 
-            if len(self.selected_models) > 0:
-                await self._server.download(self.selected_models, self._handle_progress)
+            models = self.selected_models
+            if not models:  # always install missing required models (repair broken setup)
+                req_all = (m.id.string for m in resources.required_models if m.arch is Arch.all)
+                models = [id for id in req_all if id in self._server.missing_resources]
+            if len(models) > 0:
+                await self._server.download(models, self._handle_progress)
 
             self.selected_models = []
             self._custom_tab.update_installed()

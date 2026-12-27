@@ -157,10 +157,10 @@ class Server:
 
         model_folders = [self.path, self.comfy_dir]
         self.missing_resources += find_missing(model_folders, resources.required_models, Arch.all)
-        if len(self.missing_resources) > 0:
-            self.state = ServerState.missing_resources
-        elif update_required:
+        if update_required:
             self.state = ServerState.update_required
+        elif len(self.missing_resources) > 0:
+            self.state = ServerState.missing_resources
         elif self.version == "incomplete":
             # At this point everything seems to be there, but the version file indicates
             # that installation did not complete successfully. Best bet is to try and re-install.
