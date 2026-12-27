@@ -630,7 +630,7 @@ class WorkloadsTab(QWidget):
         krea2_header = QLabel("<b>Krea 2</b>", self._pkg_krea2)
         krea2_layout.addWidget(krea2_header)
         krea2_props = ModelPropsWidget(
-            size=19, vram=12, speed=-1, fidelity=2, understanding=1, parent=self
+            size=19, vram=12, speed=0, fidelity=2, understanding=1, parent=self
         )
         krea2_layout.addWidget(krea2_props)
         desc = (
@@ -653,47 +653,6 @@ class WorkloadsTab(QWidget):
                 Arch.krea2,
                 "checkpoint-kroma_int8-krea2",
                 krea2_layout,
-            ),
-        ]
-
-        self.add_separator(layout)
-
-        self._pkg_sdxl = QWidget(self)
-        layout.addWidget(self._pkg_sdxl)
-
-        sdxl_layout = QVBoxLayout(self._pkg_sdxl)
-        sdxl_header = QLabel("<b>SDXL - Stable Diffusion XL</b>", self._pkg_sdxl)
-        sdxl_layout.addWidget(sdxl_header)
-        sdxl_props = ModelPropsWidget(
-            size=22, vram=6, speed=1, fidelity=1, understanding=0, parent=self
-        )
-        sdxl_layout.addWidget(sdxl_props)
-        desc = (
-            _("Flexible base model with a huge ecosystem. Great for iterating on images quickly.")
-            + "<br>"
-            + _("Choose models below depending on the content of your images:")
-        )
-        sdxl_desc = QLabel(desc, self._pkg_sdxl)
-        sdxl_desc.setWordWrap(True)
-        sdxl_layout.addWidget(sdxl_desc)
-        self._models += [
-            ModelCheckBox(
-                "RealVis XL - " + _("for Photography and realistic images"),
-                Arch.sdxl,
-                "checkpoint-realvis-sdxl",
-                sdxl_layout,
-            ),
-            ModelCheckBox(
-                "ZavyChroma XL - " + _("for Illustrations and digital art"),
-                Arch.sdxl,
-                "checkpoint-zavychroma-sdxl",
-                sdxl_layout,
-            ),
-            ModelCheckBox(
-                "Nova Anime XL - " + _("for Anime and illustration"),
-                Arch.illu,
-                "checkpoint-nova-illu",
-                sdxl_layout,
             ),
         ]
 
@@ -748,6 +707,47 @@ class WorkloadsTab(QWidget):
                 Arch.zimage,
                 "checkpoint-turbo_fp8-zimage",
                 zimage_layout,
+            ),
+        ]
+
+        self.add_separator(layout)
+
+        self._pkg_sdxl = QWidget(self)
+        layout.addWidget(self._pkg_sdxl)
+
+        sdxl_layout = QVBoxLayout(self._pkg_sdxl)
+        sdxl_header = QLabel("<b>SDXL - Stable Diffusion XL</b>", self._pkg_sdxl)
+        sdxl_layout.addWidget(sdxl_header)
+        sdxl_props = ModelPropsWidget(
+            size=22, vram=6, speed=1, fidelity=1, understanding=0, parent=self
+        )
+        sdxl_layout.addWidget(sdxl_props)
+        desc = (
+            _("Flexible base model with a huge ecosystem. Great for iterating on images quickly.")
+            + "<br>"
+            + _("Choose models below depending on the content of your images:")
+        )
+        sdxl_desc = QLabel(desc, self._pkg_sdxl)
+        sdxl_desc.setWordWrap(True)
+        sdxl_layout.addWidget(sdxl_desc)
+        self._models += [
+            ModelCheckBox(
+                "RealVis XL - " + _("for Photography and realistic images"),
+                Arch.sdxl,
+                "checkpoint-realvis-sdxl",
+                sdxl_layout,
+            ),
+            ModelCheckBox(
+                "ZavyChroma XL - " + _("for Illustrations and digital art"),
+                Arch.sdxl,
+                "checkpoint-zavychroma-sdxl",
+                sdxl_layout,
+            ),
+            ModelCheckBox(
+                "Nova Anime XL - " + _("for Anime and illustration"),
+                Arch.illu,
+                "checkpoint-nova-illu",
+                sdxl_layout,
             ),
         ]
 
