@@ -157,6 +157,7 @@ cost_params = {
     "illustrious-v": (Arch.illu_v, 2, 1024, 1024, 20),
     "flux2": (Arch.flux2_4b, 2, 1024, 1024, 4),
     "zimage": (Arch.zimage, 2, 1024, 1024, 9),
+    "krea2": (Arch.krea2, 1, 1536, 2048, 8),
 }
 
 

@@ -4,7 +4,8 @@
     "architecture": "auto",
     "checkpoints": [
         "kroma-v0.3.1-turbo-opd.safetensors",
-        "kroma-v0.3.1-turbo-opd-W8A8.safetensors"
+        "kroma-v0.3.1-turbo-opd-W8A8.safetensors",
+        "Krea2-Kroma"
     ],
     "loras": [],
     "style_prompt": "",

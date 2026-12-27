@@ -267,7 +267,7 @@ def _base_cost(arch: Arch):
         return 2
     if arch.is_flux_like or arch.is_flux2:
         return 4
-    if arch is Arch.zimage:
+    if arch in (Arch.zimage, Arch.krea2):
         return 6
     return 1
 
