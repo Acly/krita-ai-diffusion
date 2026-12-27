@@ -544,7 +544,7 @@
     "Text prompt regions have not been set up.": "Le aree per i prompt di testo non sono state configurate.",
     "From Regions": "Dalle regioni",
     "Generate segmentation control layer from current regions": "Genera un livello di controllo della segmentazione dalle regioni correnti",
-    "Workflow contains duplicate parameter names: {names}. Each parameter name must be unique.": Il flusso di lavoro contiene nomi di parametri duplicati: {names}. Ogni nome di parametro deve essere univoco."",
+    "Workflow contains duplicate parameter names: {names}. Each parameter name must be unique.": "Il flusso di lavoro contiene nomi di parametri duplicati: {names}. Ogni nome di parametro deve essere univoco.",
     "Selection": "Selezione",
     "Add to Favorites": "Aggiungi ai Preferiti",
     "Close": "Chiudi",
