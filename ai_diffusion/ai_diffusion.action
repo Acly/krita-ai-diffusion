@@ -9,7 +9,7 @@
             <whatsThis />
             <toolTip />
             <iconText />
-            <activationFlags>10000</activationFlags>
+            <activationFlags>1</activationFlags>
             <activationConditions>0</activationConditions>
             <shortcut></shortcut>
             <isCheckable>false</isCheckable>
@@ -21,7 +21,7 @@
             <whatsThis />
             <toolTip />
             <iconText />
-            <activationFlags>10000</activationFlags>
+            <activationFlags>1</activationFlags>
             <activationConditions>0</activationConditions>
             <shortcut></shortcut>
             <isCheckable>false</isCheckable>
@@ -33,7 +33,7 @@
             <whatsThis />
             <toolTip />
             <iconText />
-            <activationFlags>10000</activationFlags>
+            <activationFlags>1</activationFlags>
             <activationConditions>0</activationConditions>
             <shortcut></shortcut>
             <isCheckable>false</isCheckable>
@@ -45,7 +45,7 @@
             <whatsThis />
             <toolTip />
             <iconText />
-            <activationFlags>10000</activationFlags>
+            <activationFlags>1</activationFlags>
             <activationConditions>0</activationConditions>
             <shortcut></shortcut>
             <isCheckable>false</isCheckable>
@@ -57,7 +57,7 @@
             <whatsThis />
             <toolTip />
             <iconText />
-            <activationFlags>10000</activationFlags>
+            <activationFlags>1</activationFlags>
             <activationConditions>0</activationConditions>
             <shortcut></shortcut>
             <isCheckable>false</isCheckable>
@@ -69,7 +69,7 @@
             <whatsThis />
             <toolTip />
             <iconText />
-            <activationFlags>10000</activationFlags>
+            <activationFlags>1</activationFlags>
             <activationConditions>0</activationConditions>
             <shortcut></shortcut>
             <isCheckable>false</isCheckable>
@@ -81,7 +81,7 @@
             <whatsThis />
             <toolTip />
             <iconText />
-            <activationFlags>10000</activationFlags>
+            <activationFlags>1</activationFlags>
             <activationConditions>0</activationConditions>
             <shortcut></shortcut>
             <isCheckable>false</isCheckable>
@@ -93,7 +93,7 @@
             <whatsThis />
             <toolTip />
             <iconText />
-            <activationFlags>10000</activationFlags>
+            <activationFlags>1</activationFlags>
             <activationConditions>0</activationConditions>
             <shortcut></shortcut>
             <isCheckable>false</isCheckable>
@@ -105,7 +105,7 @@
             <whatsThis />
             <toolTip />
             <iconText />
-            <activationFlags>10000</activationFlags>
+            <activationFlags>1</activationFlags>
             <activationConditions>0</activationConditions>
             <shortcut></shortcut>
             <isCheckable>false</isCheckable>
@@ -117,7 +117,7 @@
             <whatsThis />
             <toolTip />
             <iconText />
-            <activationFlags>10000</activationFlags>
+            <activationFlags>1</activationFlags>
             <activationConditions>0</activationConditions>
             <shortcut></shortcut>
             <isCheckable>false</isCheckable>
@@ -129,7 +129,7 @@
             <whatsThis />
             <toolTip />
             <iconText />
-            <activationFlags>10000</activationFlags>
+            <activationFlags>1</activationFlags>
             <activationConditions>0</activationConditions>
             <shortcut></shortcut>
             <isCheckable>false</isCheckable>
@@ -141,7 +141,7 @@
             <whatsThis />
             <toolTip />
             <iconText />
-            <activationFlags>10000</activationFlags>
+            <activationFlags>1</activationFlags>
             <activationConditions>0</activationConditions>
             <shortcut></shortcut>
             <isCheckable>false</isCheckable>
@@ -153,7 +153,7 @@
             <whatsThis />
             <toolTip />
             <iconText />
-            <activationFlags>10000</activationFlags>
+            <activationFlags>1</activationFlags>
             <activationConditions>0</activationConditions>
             <shortcut></shortcut>
             <isCheckable>false</isCheckable>
