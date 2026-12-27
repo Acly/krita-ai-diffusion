@@ -900,20 +900,22 @@ class GenerateButton(QPushButton):
         rect = self.rect()
         pixmap = self.icon().pixmap(int(fm.height() * 1.3))
         pixmap_width = _get_width_dip(pixmap)
+        icon_gap = 5 if pixmap_width > 0 else 0
         is_hover = opt.state & QStyle.StateFlag.State_MouseOver
         element = QStyle.PrimitiveElement.PE_PanelButtonCommand
-        content_width = fm.horizontalAdvance(self._operation) + 5 + pixmap_width
+        content_width = fm.horizontalAdvance(self._operation) + icon_gap + pixmap_width
         content_rect = rect.adjusted(int(0.5 * (rect.width() - content_width)), 0, 0, 0)
         style.drawPrimitive(element, opt, painter, self)
         style.drawItemPixmap(painter, content_rect, align, pixmap)
-        content_rect = content_rect.adjusted(pixmap_width + 5, 0, 0, 0)
+        content_rect = content_rect.adjusted(pixmap_width + icon_gap, 0, 0, 0)
         style.drawItemText(painter, content_rect, align, self.palette(), True, self._operation)
 
         cost_width = 0
         if is_hover and self._cost > 0:
             pixmap = self._cost_icon.pixmap(fm.height())
+            cost_icon_width = _get_width_dip(pixmap)
             text_width = fm.horizontalAdvance(str(self._cost))
-            cost_width = text_width + 16 + pixmap_width
+            cost_width = text_width + 16 + cost_icon_width
             cost_rect = rect.adjusted(rect.width() - cost_width, 0, 0, 0)
             painter.setOpacity(0.3)
             painter.drawLine(
@@ -928,14 +930,15 @@ class GenerateButton(QPushButton):
         seed_width = 0
         if is_hover and self.model.fixed_seed:
             pixmap = self._seed_icon.pixmap(fm.height())
-            seed_width = pixmap_width + 4
+            seed_width = _get_width_dip(pixmap) + 4
             seed_rect = rect.adjusted(rect.width() - cost_width - seed_width, 0, 0, 0)
             style.drawItemPixmap(painter, seed_rect, align, pixmap)
 
         if is_hover and self.model.resolution_multiplier != 1:
             pixmap = self._resolution_icon.pixmap(fm.height())
+            resolution_width = _get_width_dip(pixmap) + 4
             resolution_rect = rect.adjusted(
-                rect.width() - cost_width - seed_width - pixmap_width - 4, 0, 0, 0
+                rect.width() - cost_width - seed_width - resolution_width, 0, 0, 0
             )
             style.drawItemPixmap(painter, resolution_rect, align, pixmap)
 
