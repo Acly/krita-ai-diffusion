@@ -101,7 +101,6 @@
     "Error handling server message: ": "서버 메시지 처리 중 오류: ",
     "Expand": "확장",
     "Extensions to the checkpoint which expand its range based on additional training": "추가 학습을 기반으로 범위를 확장하는 체크포인트 확장",
-    "Face": "얼굴",
     "Failed to download": "다운로드 실패",
     "Failed to load state from": "상태를 로드하지 못했습니다",
     "Fast": "빠름",
@@ -125,7 +124,6 @@
     "Hands": "손",
     "Hide": "숨기기",
     "Higher values can produce more refined results but take longer": "높은 값은 더 정교한 결과를 생성할 수 있지만 시간이 더 오래 걸립니다.",
-    "IP-Adapter is not supported by this GPU": "이 GPU는 IP-어댑터를 지원하지 않습니다.",
     "If you do not have an NVIDIA GPU, select a different backend below. Server reinstall may be required.": "NVIDIA GPU가 없는 경우 아래에서 다른 백엔드를 선택하세요. 서버를 다시 설치해야 할 수 있습니다.",
     "Image guidance": "이미지 가이드",
     "Image resolution the checkpoint was trained on": "체크포인트가 학습된 이미지 해상도",
@@ -282,7 +280,6 @@
     "Text which is appended to all prompts. The {prompt} placeholder can be used to wrap prompts.": "모든 프롬프트에 추가되는 텍스트입니다. {prompt} 플레이스홀더를 사용하여 프롬프트를 래핑할 수 있습니다.",
     "Text which is common to all regions": "모든 영역에 공통된 텍스트입니다",
     "Textual description of things to avoid in generated images.": "생성된 이미지에서 피해야 할 사항에 대한 텍스트 설명입니다.",
-    "The ControlNet model is not installed": "ControlNet 모델이 설치되지 않았습니다",
     "The LoRA '{lora}' used by style '{style}' is not available on the server": "스타일 '{style}'에서 사용하는 LoRA '{lora}'가 서버에 없습니다",
     "The LoRA file is not installed on the server.": "LoRA 파일이 서버에 설치되지 않았습니다.",
     "The NSFW filter is a basic tool to exclude explicit content from generated images. It is NOT a guarantee and may not catch all inappropriate content. Please use responsibly and always review the generated images.": "NSFW 필터는 생성된 이미지에서 음란 콘텐츠를 제외하는 기본 도구입니다. 보장이 아니며 모든 부적절한 콘텐츠를 잡지 못할 수 있습니다. 책임감 있게 사용하고 생성된 이미지를 항상 검토하세요.",
@@ -293,7 +290,6 @@
     "The login data is incorrect, please sign in again.": "로그인 데이터가 잘못되었습니다. 다시 로그인하세요.",
     "The sampling strategy and scheduler": "샘플링 전략 및 스케줄러",
     "The seed controls the random part of the output. The same seed value will always produce the same result.": "시드는 출력의 무작위 부분을 제어합니다. 동일한 시드 값은 항상 동일한 결과를 생성합니다.",
-    "The server is missing the IP-Adapter model": "서버에 IP-어댑터 모델이 없습니다",
     "The tile/unblur control model is not installed.": "타일/언블러 제어 모델이 설치되지 않았습니다.",
     "This LoRA is usually added automatically by a Sampler or Control Layer when needed.\\nIt is not required to add it manually here.": "이 LoRA는 필요할 때 샘플러나 제어 레이어에 의해 일반적으로 자동으로 추가됩니다.\\n여기에 수동으로 추가할 필요는 없습니다.",
     "This has a large impact on which kind of content will be generated. To install additional checkpoints, place them into [ComfyUI]/models/checkpoints.": "어떤 종류의 콘텐츠가 생성될지에 큰 영향을 미칩니다. 추가 체크포인트를 설치하려면 [ComfyUI]/models/checkpoints에 배치하세요.",
@@ -628,6 +624,12 @@
     "Show Preview Reel": null,
     "Generating image.": null,
     "Canvas content is ignored.": null,
-    "Lower the strength, create a selection, or switch to Edit mode to modify existing content.": null
+    "Lower the strength, create a selection, or switch to Edit mode to modify existing content.": null,
+    "Photography and Artwork, ease of use": null,
+    "The Control model is not installed": null,
+    "Powerful model with strong knowledge of styles and aesthetic diversity.": null,
+    "Character": null,
+    "Krea 2 models": null,
+    "Anime, digital art and photo, control and diversity": null
   }
 }

@@ -156,7 +156,6 @@
     "Excellent": "Ausgezeichnet",
     "Expand": "Erweitern",
     "Extensions to the checkpoint which expand its range based on additional training": "Erweiterungen für den Checkpoint, die dessen Anwendungsbereich durch zusätzliches Training erweitern",
-    "Face": "Gesicht",
     "Failed to download": "Download fehlgeschlagen",
     "Failed to load state from": "Zustand konnte nicht von {path} geladen werden",
     "Fast": "Schnell",
@@ -196,7 +195,6 @@
     "History Format": "Verlaufsformat",
     "How fast the model generates images": "Wie schnell das Modell Bilder generiert",
     "How well the model understands and follows text prompts": "Wie gut das Modell Textprompts versteht und ihnen folgt",
-    "IP-Adapter is not supported by this GPU": "IP-Adapter wird von dieser GPU nicht unterstützt",
     "If you do not have an NVIDIA GPU, select a different backend below. Server reinstall may be required.": "Wenn Sie keine NVIDIA-GPU haben, wählen Sie unten ein anderes Backend. Eine Neuinstallation des Servers könnte erforderlich sein.",
     "Illustrious/NoobAI XL models": "Illustre/NoobAI XL Modelle",
     "Image guidance": "Bildanleitung",
@@ -427,7 +425,6 @@
     "Text which is common to all regions": "Text, der für alle Regionen gilt",
     "Textual description of things to avoid in generated images.": "Textuelle Beschreibung von Dingen, die in generierten Bildern vermieden werden sollen.",
     "The CUDA backend requires a NVIDIA GPU, but no compatible devices were found. Do you want to continue with installation anyway?": "Das CUDA-Backend benötigt eine NVIDIA-GPU, aber es wurden keine kompatiblen Geräte gefunden. Möchten Sie die Installation trotzdem fortsetzen?",
-    "The ControlNet model is not installed": "Das ControlNet-Modell ist nicht installiert",
     "The Diffusion model checkpoint file": "Die Diffusionsmodell-Checkpoint-Datei",
     "The LoRA '{lora}' used by style '{style}' is not available on the server": "Das von Stil '{style}' verwendete LoRA '{lora}' ist auf dem Server nicht verfügbar",
     "The LoRA file is not installed on the server.": "Die LoRA-Datei ist auf dem Server nicht installiert.",
@@ -446,7 +443,6 @@
     "The seed controls the random part of the output. The same seed value will always produce the same result.": "Der Seed steuert den zufälligen Teil des Outputs. Derselbe Seed-Wert liefert immer dasselbe Ergebnis.",
     "The selected Style does not use the negative prompt.": "Der ausgewählte Stil verwendet den negativen Prompt nicht.",
     "The server is missing the ClipVision model": "Dem Server fehlt das ClipVision-Modell",
-    "The server is missing the IP-Adapter model": "Dem Server fehlt das IP-Adapter-Modell",
     "The text encoder for this diffusion model is not installed": "Der Textencoder für dieses Diffusionsmodell ist nicht installiert",
     "The tile/unblur control model is not installed.": "Das Tile/Unblur-Steuerungsmodell ist nicht installiert.",
     "The upscale model used by the document is not available on the server": "Das vom Dokument verwendete Upscaling-Modell ist auf dem Server nicht verfügbar.",
@@ -628,6 +624,12 @@
     "Show Preview Reel": null,
     "Generating image.": null,
     "Canvas content is ignored.": null,
-    "Lower the strength, create a selection, or switch to Edit mode to modify existing content.": null
+    "Lower the strength, create a selection, or switch to Edit mode to modify existing content.": null,
+    "Photography and Artwork, ease of use": null,
+    "The Control model is not installed": null,
+    "Powerful model with strong knowledge of styles and aesthetic diversity.": null,
+    "Character": null,
+    "Krea 2 models": null,
+    "Anime, digital art and photo, control and diversity": null
   }
 }

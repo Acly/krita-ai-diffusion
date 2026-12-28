@@ -101,7 +101,6 @@
     "Error handling server message: ": "處理伺服器訊息時發生錯誤：",
     "Expand": "展開",
     "Extensions to the checkpoint which expand its range based on additional training": "基於額外訓練來擴展其範圍的檢查點擴充功能",
-    "Face": "臉部 (Face)",
     "Failed to download": "下載失敗",
     "Failed to load state from": "無法從下列位置載入狀態",
     "Fast": "快速",
@@ -125,7 +124,6 @@
     "Hands": "手部 (Hands)",
     "Hide": "隱藏",
     "Higher values can produce more refined results but take longer": "較高的值可以產生更精緻的結果，但需要花費更多時間",
-    "IP-Adapter is not supported by this GPU": "此 GPU 不支援 IP-Adapter",
     "If you do not have an NVIDIA GPU, select a different backend below. Server reinstall may be required.": "如果您沒有 NVIDIA GPU，請在下方選擇其他後端。可能需要重新安裝伺服器。",
     "Image guidance": "影像引導",
     "Image resolution the checkpoint was trained on": "Checkpoint 訓練時所使用的影像解析度",
@@ -282,7 +280,6 @@
     "Text which is appended to all prompts. The {prompt} placeholder can be used to wrap prompts.": "附加至所有提示詞的文字。可以使用 {prompt} 來嵌入提示詞。",
     "Text which is common to all regions": "所有區域共用的文字",
     "Textual description of things to avoid in generated images.": "要避免出現在生成影像中的事物之文字描述。",
-    "The ControlNet model is not installed": "尚未安裝 ControlNet 模型",
     "The LoRA '{lora}' used by style '{style}' is not available on the server": "伺服器上沒有風格「{style}」使用的 LoRA「{lora}」",
     "The LoRA file is not installed on the server.": "伺服器上尚未安裝 LoRA 檔案。",
     "The NSFW filter is a basic tool to exclude explicit content from generated images. It is NOT a guarantee and may not catch all inappropriate content. Please use responsibly and always review the generated images.": "NSFW 敏感過濾器是一個基本工具，用於排除生成影像中的限制級內容。它並不能保證一定會攔截所有不適當的內容。請抱持負責任的態度使用，並務必仔細檢查生成的影像。",
@@ -293,7 +290,6 @@
     "The login data is incorrect, please sign in again.": "登入資訊不正確，請重新登入。",
     "The sampling strategy and scheduler": "取樣策略和排程器",
     "The seed controls the random part of the output. The same seed value will always produce the same result.": "種子值會控制輸出的隨機部分。相同的種子值將始終產生相同的結果。",
-    "The server is missing the IP-Adapter model": "伺服器缺少 IP-Adapter 模型",
     "The tile/unblur control model is not installed.": "尚未安裝分塊/去模糊控制模型。",
     "This LoRA is usually added automatically by a Sampler or Control Layer when needed.\\nIt is not required to add it manually here.": "此 LoRA 通常會在需要時由取樣器或控制圖層自動新增。\\n不需要在此手動新增。",
     "This has a large impact on which kind of content will be generated. To install additional checkpoints, place them into [ComfyUI]/models/checkpoints.": "這會對將生成哪種類型的內容產生很大的影響。若要安裝其他檢查點，請將其放入 [ComfyUI]/models/checkpoints 中。",
@@ -628,6 +624,12 @@
     "Show Preview Reel": null,
     "Generating image.": null,
     "Canvas content is ignored.": null,
-    "Lower the strength, create a selection, or switch to Edit mode to modify existing content.": null
+    "Lower the strength, create a selection, or switch to Edit mode to modify existing content.": null,
+    "Photography and Artwork, ease of use": null,
+    "The Control model is not installed": null,
+    "Powerful model with strong knowledge of styles and aesthetic diversity.": null,
+    "Character": null,
+    "Krea 2 models": null,
+    "Anime, digital art and photo, control and diversity": null
   }
 }

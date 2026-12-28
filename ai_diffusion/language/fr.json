@@ -101,7 +101,6 @@
     "Error handling server message: ": "Erreur lors de la gestion du message du serveur : ",
     "Expand": "Développer",
     "Extensions to the checkpoint which expand its range based on additional training": "Extensions du checkpoint qui augmentent sa portée en fonction d'un entraînement supplémentaire",
-    "Face": "Visage",
     "Failed to download": "Échec du téléchargement",
     "Failed to load state from": "Échec du chargement de l'état depuis",
     "Fast": "Rapide",
@@ -125,7 +124,6 @@
     "Hands": "Mains",
     "Hide": "Cacher",
     "Higher values can produce more refined results but take longer": "Des valeurs plus élevées peuvent produire des résultats plus raffinés mais prennent plus de temps",
-    "IP-Adapter is not supported by this GPU": "IP-Adapter n'est pas pris en charge par ce GPU",
     "If you do not have an NVIDIA GPU, select a different backend below. Server reinstall may be required.": "Si vous n'avez pas de GPU NVIDIA, sélectionnez un backend différent ci-dessous. Une réinstallation du serveur peut être nécessaire.",
     "Image guidance": "Guidance d'image",
     "Image resolution the checkpoint was trained on": "Résolution d'image sur laquelle le checkpoint a été formé",
@@ -282,7 +280,6 @@
     "Text which is appended to all prompts. The {prompt} placeholder can be used to wrap prompts.": "Texte ajouté à tous les prompts. Le placeholder {prompt} peut être utilisé pour envelopper les prompts.",
     "Text which is common to all regions": "Texte commun à toutes les régions",
     "Textual description of things to avoid in generated images.": "Description textuelle des choses à éviter dans les images générées.",
-    "The ControlNet model is not installed": "Le modèle ControlNet n'est pas installé",
     "The LoRA '{lora}' used by style '{style}' is not available on the server": "Le LoRA '{lora}' utilisé par le style '{style}' n'est pas disponible sur le serveur",
     "The LoRA file is not installed on the server.": "Le fichier LoRA n'est pas installé sur le serveur.",
     "The NSFW filter is a basic tool to exclude explicit content from generated images. It is NOT a guarantee and may not catch all inappropriate content. Please use responsibly and always review the generated images.": "Le filtre NSFW est un outil de base pour exclure le contenu explicite des images générées. Ce n'est PAS une garantie et il peut ne pas capturer tout le contenu inapproprié. Veuillez l'utiliser de manière responsable et toujours revoir les images générées.",
@@ -293,7 +290,6 @@
     "The login data is incorrect, please sign in again.": "Les données de connexion sont incorrectes, veuillez vous reconnecter.",
     "The sampling strategy and scheduler": "La stratégie d'échantillonnage et le planificateur",
     "The seed controls the random part of the output. The same seed value will always produce the same result.": "La graine contrôle la partie aléatoire de la sortie. La même valeur de graine produira toujours le même résultat.",
-    "The server is missing the IP-Adapter model": "Le serveur manque du modèle IP-Adapter",
     "The tile/unblur control model is not installed.": "Le modèle de contrôle de tuile/défloutage n'est pas installé.",
     "This LoRA is usually added automatically by a Sampler or Control Layer when needed.\\nIt is not required to add it manually here.": "Ce LoRA est généralement ajouté automatiquement par un échantillonneur ou une couche de contrôle lorsque nécessaire.\\nIl n'est pas nécessaire de l'ajouter manuellement ici.",
     "This has a large impact on which kind of content will be generated. To install additional checkpoints, place them into [ComfyUI]/models/checkpoints.": "Cela a un grand impact sur le type de contenu qui sera généré. Pour installer des checkpoints supplémentaires, placez-les dans [ComfyUI]/models/checkpoints.",
@@ -628,6 +624,12 @@
     "Show Preview Reel": null,
     "Generating image.": null,
     "Canvas content is ignored.": null,
-    "Lower the strength, create a selection, or switch to Edit mode to modify existing content.": null
+    "Lower the strength, create a selection, or switch to Edit mode to modify existing content.": null,
+    "Photography and Artwork, ease of use": null,
+    "The Control model is not installed": null,
+    "Powerful model with strong knowledge of styles and aesthetic diversity.": null,
+    "Character": null,
+    "Krea 2 models": null,
+    "Anime, digital art and photo, control and diversity": null
   }
 }

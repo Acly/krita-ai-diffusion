@@ -142,7 +142,6 @@
     "Error handling server message: ": "Pesan server penanganan kesalahan: ",
     "Expand": "Memperluas",
     "Extensions to the checkpoint which expand its range based on additional training": "Ekstensi ke checkpoint yang memperluas jangkauannya berdasarkan pelatihan tambahan",
-    "Face": "wajah",
     "Failed to download": "Gagal mengunduh",
     "Failed to load state from": "Gagal memuat status dari",
     "Fast": "Cepat",
@@ -175,7 +174,6 @@
     "Hide": "Sembunyikan",
     "Higher values can produce more refined results but take longer": "Nilai yang lebih tinggi dapat menghasilkan hasil yang lebih halus tetapi membutuhkan waktu lebih lama",
     "History Format": "Format Riwayat",
-    "IP-Adapter is not supported by this GPU": "Adaptor IP tidak didukung oleh GPU ini",
     "If you do not have an NVIDIA GPU, select a different backend below. Server reinstall may be required.": "Jika Anda tidak memiliki GPU NVIDIA, pilih backend lain di bawah. Instalasi ulang server mungkin diperlukan.",
     "Illustrious/NoobAI XL models": null,
     "Image guidance": "Panduan gambar",
@@ -385,7 +383,6 @@
     "Text which is common to all regions": "Teks yang umum untuk semua wilayah",
     "Textual description of things to avoid in generated images.": "Deskripsi tekstual tentang hal-hal yang harus dihindari dalam gambar yang dihasilkan.",
     "The CUDA backend requires a NVIDIA GPU, but no compatible devices were found. Do you want to continue with installation anyway?": "Backend CUDA memerlukan GPU NVIDIA, tetapi tidak ada perangkat yang kompatibel. Apakah Anda ingin tetap melanjutkan instalasi?",
-    "The ControlNet model is not installed": "Model ControlNet tidak terpasang",
     "The Diffusion model checkpoint file": "Berkas checkpoint model difusi",
     "The LoRA '{lora}' used by style '{style}' is not available on the server": "LoRA '{lora}' yang digunakan oleh gaya '{style}' tidak tersedia di server",
     "The LoRA file is not installed on the server.": "File LoRA tidak diinstal di server.",
@@ -404,7 +401,6 @@
     "The seed controls the random part of the output. The same seed value will always produce the same result.": null,
     "The selected Style does not use the negative prompt.": "Gaya yang dipilih tidak menggunakan perintah negatif.",
     "The server is missing the ClipVision model": "Server tidak memiliki model ClipVision",
-    "The server is missing the IP-Adapter model": "Server tidak memiliki model Adaptor IP",
     "The text encoder for this diffusion model is not installed": "Pengkode teks untuk model difusi ini tidak terpasang",
     "The tile/unblur control model is not installed.": "Model kontrol ubin/hilangkan blur tidak terpasang.",
     "The upscale model used by the document is not available on the server": "Model kelas atas yang digunakan oleh dokumen tidak tersedia di server",
@@ -628,6 +624,12 @@
     "Show Preview Reel": null,
     "Generating image.": null,
     "Canvas content is ignored.": null,
-    "Lower the strength, create a selection, or switch to Edit mode to modify existing content.": null
+    "Lower the strength, create a selection, or switch to Edit mode to modify existing content.": null,
+    "Photography and Artwork, ease of use": null,
+    "The Control model is not installed": null,
+    "Powerful model with strong knowledge of styles and aesthetic diversity.": null,
+    "Character": null,
+    "Krea 2 models": null,
+    "Anime, digital art and photo, control and diversity": null
   }
 }

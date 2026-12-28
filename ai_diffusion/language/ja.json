@@ -117,7 +117,6 @@
     "Error handling server message: ": "サーバーメッセージの処理エラー: ",
     "Expand": "生成拡張",
     "Extensions to the checkpoint which expand its range based on additional training": "追加学習に基づき、チェックポイント領域を拡張する機能",
-    "Face": "顔(Face)",
     "Failed to download": "ダウンロードに失敗",
     "Failed to load state from": "状態を読み込めません",
     "Fast": "高速",
@@ -142,7 +141,6 @@
     "Hands": "手(Hands)",
     "Hide": "非表示",
     "Higher values can produce more refined results but take longer": "値を大きくすると、より洗練された結果が得られますが、時間がかかります。",
-    "IP-Adapter is not supported by this GPU": "IPアダプタはこのGPUではサポートされない",
     "If you do not have an NVIDIA GPU, select a different backend below. Server reinstall may be required.": "NVIDIA GPU を所有していない場合は、以下のバックエンドを選択してください。サーバーの再インストールが必要になる場合があります。",
     "Image guidance": "画像ガイダンス",
     "Image resolution the checkpoint was trained on": "チェックポイントが学習に使用した画像の解像度",
@@ -313,7 +311,6 @@
     "Text which is appended to all prompts. The {prompt} placeholder can be used to wrap prompts.": "すべてのプロンプトに追加されるキーワード。{prompt} プレースホルダを使用してプロンプトを折り返すことができます。",
     "Text which is common to all regions": "すべての領域に共通するテキスト",
     "Textual description of things to avoid in generated images.": "画像として生成したくない要素を記述したテキスト",
-    "The ControlNet model is not installed": "ControlNetモデルが未インストール",
     "The Diffusion model checkpoint file": "ディフュージョンモデルのチェックポイントファイル",
     "The LoRA '{lora}' used by style '{style}' is not available on the server": "{style} スタイルで指定されているLoRA {lora} はサーバー上で利用できません",
     "The LoRA file is not installed on the server.": "LoRAファイルがサーバーにインストールされていません。",
@@ -327,7 +324,6 @@
     "The login data is incorrect, please sign in again.": "ログイン情報が正しくありません。再ログインしてください。",
     "The sampling strategy and scheduler": "サンプリング方針とスケジューラ",
     "The seed controls the random part of the output. The same seed value will always produce the same result.": "シードは出力のランダム成分を制御します。同じシード値は常に同じ結果を生成します。",
-    "The server is missing the IP-Adapter model": "サーバーにIPアダプタモデルが不在",
     "The text encoder for this diffusion model is not installed": "このディフュージョンモデルのテキストエンコーダがインストールされていません",
     "The tile/unblur control model is not installed.": "タイル/ぼかし除去モデルがインストールされていません。",
     "This LoRA is usually added automatically by a Sampler or Control Layer when needed.\\nIt is not required to add it manually here.": "この LoRA は通常、必要に応じてサンプラーまたはコントロールレイヤーによって自動的に追加されます。\\nここで手動追加する必要はありません。",
@@ -628,6 +624,12 @@
     "Show Preview Reel": "結果サムネイルを表示",
     "Generating image.": "画像を生成中",
     "Canvas content is ignored.": "キャンバスは無効です。",
-    "Lower the strength, create a selection, or switch to Edit mode to modify existing content.": "強度を下げるか、選択範囲を作成するか、編集モードで既存コンテンツを編集してください。"
+    "Lower the strength, create a selection, or switch to Edit mode to modify existing content.": "強度を下げるか、選択範囲を作成するか、編集モードで既存コンテンツを編集してください。",
+    "Photography and Artwork, ease of use": null,
+    "The Control model is not installed": null,
+    "Powerful model with strong knowledge of styles and aesthetic diversity.": null,
+    "Character": null,
+    "Krea 2 models": null,
+    "Anime, digital art and photo, control and diversity": null
   }
 }

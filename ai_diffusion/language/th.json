@@ -92,7 +92,6 @@
     "Error handling server message: ": "ข้อผิดพลาดในการจัดการ ข้อความ Server",
     "Expand": "ขยาย",
     "Extensions to the checkpoint which expand its range based on additional training": "Extensions ไปยัง Checkpoint ซึ่งขยายช่วงตาม Additional training",
-    "Face": null,
     "Failed to download": "Download ล้มเหลว",
     "Failed to load state from": "ล้มเหลวในการ load state from",
     "Fast": "เร็ว",
@@ -113,7 +112,6 @@
     "Hands": null,
     "Hide": "ซ่อน",
     "Higher values can produce more refined results but take longer": "ค่าที่สูงขึ้น อาจให้ผลลัพธ์ที่ละเอียดกว่า แต่ใช้เวลานานกว่า",
-    "IP-Adapter is not supported by this GPU": "GPU นี้ไม่รองรับ IP-Adapter",
     "If you do not have an NVIDIA GPU, select a different backend below. Server reinstall may be required.": "หากคุณไม่มี GPU ของ Nvidia โปรดเลือก Backend อื่น ด้านล่าง และอาจจะต้องติดตั้ง Server ใหม่",
     "Image guidance": "Image guidance",
     "Image resolution the checkpoint was trained on": "ความละเอียดของภาพที่ Checkpoint ได้รับการเทรนมา",
@@ -264,7 +262,6 @@
     "Text which is appended to all prompts. The {prompt} placeholder can be used to wrap prompts.": "ข้อความที่เพิ่มเข้าไปใน Prompt ทั้งหมด The {prompt} placeholder can be used to wrap prompts.",
     "Text which is common to all regions": "ข้อความทั่วไป สำหรับทุก Regions",
     "Textual description of things to avoid in generated images.": "คำอธิบายข้อความของสิ่งที่ควรหลีกเลี่ยง ในภาพที่สร้างขึ้น",
-    "The ControlNet model is not installed": "ไม่ได้ติดตั้ง ControlNet model",
     "The LoRA '{lora}' used by style '{style}' is not available on the server": "LoRA '{lora}' ที่ใช้โดย Style '{style}' ไม่พร้อมใช้งานบน Server",
     "The LoRA file is not installed on the server.": "ไฟล์ LoRA ไม่ได้ติดตั้งบน Server",
     "The NSFW filter is a basic tool to exclude explicit content from generated images. It is NOT a guarantee and may not catch all inappropriate content. Please use responsibly and always review the generated images.": "ตัวกรอง NSFW เป็นเครื่องมือพื้นฐาน ในการแยกเนื้อหา 18+ ออกจากรูปภาพที่สร้างขึ้น โดยที่ ตัวกรองนี้ ไม่รับประกัน และอาจไม่สามารถตรวจจับเนื้อหาที่ไม่เหมาะสมทั้งหมดได้ โปรดใช้ด้วยความรับผิดชอบ และตรวจสอบรูปภาพที่สร้างขึ้นเสมอ",
@@ -275,7 +272,6 @@
     "The login data is incorrect, please sign in again.": "ข้อมูลการเข้าสู่ระบบไม่ถูกต้อง โปรดลงชื่อเข้าใช้ใหม่อีกครั้ง",
     "The sampling strategy and scheduler": "The sampling strategy and scheduler",
     "The seed controls the random part of the output. The same seed value will always produce the same result.": "ค่าชุดตัวเลข Noise ควบคุมส่วนสุ่มของผลลัพธ์ ค่าชุดตัวเลข Noise เดียวกัน จะสร้างผลลัพธ์เดียวกันเสมอ",
-    "The server is missing the IP-Adapter model": "Server ไม่พบ IP-Adapter model",
     "This LoRA is usually added automatically by a Sampler or Control Layer when needed.\\nIt is not required to add it manually here.": "โดยปกติ LoRA นี้จะถูกเพิ่มโดยอัตโนมัติโดย Sampler หรือ Control Layer เมื่อจำเป็น\\nไม่จำเป็นต้องเพิ่มด้วยตนเองที่นี่",
     "This has a large impact on which kind of content will be generated. To install additional checkpoints, place them into [ComfyUI]/models/checkpoints.": "สิ่งนี้ ส่งผลกระทบอย่างมาก ต่อประเภทของเนื้อหาที่จะสร้างขึ้น หากต้องการติดตั้ง Checkpoints เพิ่มเติม ให้วาง Checkpoints เหล่านี้ ไว้ใน .../[ComfyUI]/models/checkpoints",
     "This is a {version} checkpoint, but the {version} workload has not been installed.": "นี่คือ Checkpoints {version} แต่ยังไม่ได้ติดตั้ง Workload {version}",
@@ -628,6 +624,12 @@
     "Show Preview Reel": null,
     "Generating image.": null,
     "Canvas content is ignored.": null,
-    "Lower the strength, create a selection, or switch to Edit mode to modify existing content.": null
+    "Lower the strength, create a selection, or switch to Edit mode to modify existing content.": null,
+    "Photography and Artwork, ease of use": null,
+    "The Control model is not installed": null,
+    "Powerful model with strong knowledge of styles and aesthetic diversity.": null,
+    "Character": null,
+    "Krea 2 models": null,
+    "Anime, digital art and photo, control and diversity": null
   }
 }

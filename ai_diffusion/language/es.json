@@ -129,7 +129,6 @@
     "Error handling server message: ": "Error al manejar mensaje del servidor: ",
     "Expand": "Expandir",
     "Extensions to the checkpoint which expand its range based on additional training": "Extensiones al punto de control que expanden su rango basado en entrenamiento adicional",
-    "Face": "Cara",
     "Failed to download": "Falló la descarga",
     "Failed to load state from": "Falló la carga del estado desde",
     "Fast": "Rápido",
@@ -156,7 +155,6 @@
     "Hands": "Manos",
     "Hide": "Ocultar",
     "Higher values can produce more refined results but take longer": "Los valores más altos pueden producir resultados más refinados pero tardan más",
-    "IP-Adapter is not supported by this GPU": "IP-Adapter no es compatible con esta GPU",
     "If you do not have an NVIDIA GPU, select a different backend below. Server reinstall may be required.": "Si no tienes una GPU NVIDIA, selecciona un backend diferente abajo. Puede requerirse reinstalar el servidor.",
     "Illustrious/NoobAI XL models": "Modelos Illustrious/NoobAI XL",
     "Image guidance": "Guía de imagen",
@@ -343,7 +341,6 @@
     "Text which is appended to all prompts. The {prompt} placeholder can be used to wrap prompts.": "Texto que se agrega a todos los prompts. El marcador {prompt} puede usarse para envolver prompts.",
     "Text which is common to all regions": "Texto que es común a todas las regiones",
     "Textual description of things to avoid in generated images.": "Descripción textual de cosas a evitar en las imágenes generadas.",
-    "The ControlNet model is not installed": "El modelo ControlNet no está instalado",
     "The Diffusion model checkpoint file": "El archivo de punto de control del modelo de Difusión",
     "The LoRA '{lora}' used by style '{style}' is not available on the server": "El LoRA '{lora}' usado por el estilo '{style}' no está disponible en el servidor",
     "The LoRA file is not installed on the server.": "El archivo LoRA no está instalado en el servidor.",
@@ -360,7 +357,6 @@
     "The sampling strategy and scheduler": "La estrategia de muestreo y programador",
     "The seed controls the random part of the output. The same seed value will always produce the same result.": "La semilla controla la parte aleatoria de la salida. El mismo valor de semilla siempre producirá el mismo resultado.",
     "The server is missing the ClipVision model": "Falta el modelo ClipVision en el servidor",
-    "The server is missing the IP-Adapter model": "Falta el modelo IP-Adapter en el servidor",
     "The text encoder for this diffusion model is not installed": "El codificador de texto para este modelo de difusión no está instalado",
     "The tile/unblur control model is not installed.": "El modelo de control de mosaico/desenfoque no está instalado.",
     "This LoRA is usually added automatically by a Sampler or Control Layer when needed.\\nIt is not required to add it manually here.": "Este LoRA generalmente es agregado automáticamente por un Muestreador o Capa de Control cuando se necesita.\\nNo es necesario agregarlo manualmente aquí.",
@@ -628,6 +624,12 @@
     "Show Preview Reel": null,
     "Generating image.": null,
     "Canvas content is ignored.": null,
-    "Lower the strength, create a selection, or switch to Edit mode to modify existing content.": null
+    "Lower the strength, create a selection, or switch to Edit mode to modify existing content.": null,
+    "Photography and Artwork, ease of use": null,
+    "The Control model is not installed": null,
+    "Powerful model with strong knowledge of styles and aesthetic diversity.": null,
+    "Character": null,
+    "Krea 2 models": null,
+    "Anime, digital art and photo, control and diversity": null
   }
 }

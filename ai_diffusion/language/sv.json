@@ -162,7 +162,6 @@
     "Excellent": "Utmärkt",
     "Expand": "Expandera",
     "Extensions to the checkpoint which expand its range based on additional training": "Tillägg till checkpointen som utökar dess omfång baserat på extra träning",
-    "Face": "Ansikte",
     "Failed to download": "Kunde inte ladda ner",
     "Failed to load state from": "Kunde inte läsa in tillstånd från",
     "Fast": "Snabb",
@@ -205,7 +204,6 @@
     "History Format": "Historikformat",
     "How fast the model generates images": "Hur snabbt modellen genererar bilder",
     "How well the model understands and follows text prompts": "Hur väl modellen förstår och följer textprompter",
-    "IP-Adapter is not supported by this GPU": "IP-Adapter stöds inte av denna GPU",
     "If nodes are still missing, check the ComfyUI output at startup for errors.": "Om noder fortfarande saknas, kontrollera ComfyUI-utdata vid start efter fel.",
     "If you do not have an NVIDIA GPU, select a different backend below. Server reinstall may be required.": "Om du inte har en NVIDIA-GPU väljer du en annan backend nedan. Ominstallation av servern kan krävas.",
     "Illustrious/NoobAI XL models": "Illustrious/NoobAI XL-modeller",
@@ -449,7 +447,6 @@
     "Text which is common to all regions": "Text som är gemensam för alla regioner",
     "Textual description of things to avoid in generated images.": "Textbeskrivning av sådant som ska undvikas i genererade bilder.",
     "The CUDA backend requires a NVIDIA GPU, but no compatible devices were found. Do you want to continue with installation anyway?": "CUDA-backend kräver en NVIDIA-GPU, men inga kompatibla enheter hittades. Vill du fortsätta installationen ändå?",
-    "The ControlNet model is not installed": "ControlNet-modellen är inte installerad",
     "The Diffusion model checkpoint file": "Diffusion-modellens checkpoint-fil",
     "The LoRA '{lora}' used by style '{style}' is not available on the server": "LoRA '{lora}' som används av stilen '{style}' är inte tillgänglig på servern",
     "The LoRA file is not installed on the server.": "LoRA-filen är inte installerad på servern.",
@@ -470,7 +467,6 @@
     "The seed controls the random part of the output. The same seed value will always produce the same result.": "Seed styr den slumpmässiga delen av utdata. Samma seed-värde ger alltid samma resultat.",
     "The selected Style does not use the negative prompt.": "Den valda stilen använder inte den negativa prompten.",
     "The server is missing the ClipVision model": "Servern saknar ClipVision-modellen",
-    "The server is missing the IP-Adapter model": "Servern saknar IP-Adapter-modellen",
     "The text encoder for this diffusion model is not installed": "Textkodaren för denna diffusion-modell är inte installerad",
     "The tile/unblur control model is not installed.": "Kontrollmodellen för tile/unblur är inte installerad.",
     "The upscale model used by the document is not available on the server": "Uppskalningsmodellen som används av dokumentet är inte tillgänglig på servern",
@@ -628,6 +624,12 @@
     "Show Preview Reel": null,
     "Generating image.": null,
     "Canvas content is ignored.": null,
-    "Lower the strength, create a selection, or switch to Edit mode to modify existing content.": null
+    "Lower the strength, create a selection, or switch to Edit mode to modify existing content.": null,
+    "Photography and Artwork, ease of use": null,
+    "The Control model is not installed": null,
+    "Powerful model with strong knowledge of styles and aesthetic diversity.": null,
+    "Character": null,
+    "Krea 2 models": null,
+    "Anime, digital art and photo, control and diversity": null
   }
 }

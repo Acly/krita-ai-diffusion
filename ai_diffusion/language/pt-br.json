@@ -101,7 +101,6 @@
     "Error handling server message: ": "Mensagem de tratamento de erro do servidor",
     "Expand": "Expandir",
     "Extensions to the checkpoint which expand its range based on additional training": "Extensões para o Checkpoint que expandem seu alcance em função de trenamento adicional",
-    "Face": "Face",
     "Failed to download": "O download falhou",
     "Failed to load state from": "Falhou ao carregar estado desde",
     "Fast": "Rápido",
@@ -125,7 +124,6 @@
     "Hands": "Mãos",
     "Hide": "Esconder",
     "Higher values can produce more refined results but take longer": "Valores altos podem produzir melhores resultados, mas pode demorar mais.",
-    "IP-Adapter is not supported by this GPU": "IP-Adapter não é suportado por este GPU",
     "If you do not have an NVIDIA GPU, select a different backend below. Server reinstall may be required.": "Se não dispõe de uma GPU NVIDIA, selecione um backend diferente abaixo. Pode ser necessário reinstalar o servidor.",
     "Image guidance": "Guia de imagem",
     "Image resolution the checkpoint was trained on": "Resolução de imagem na que foi treinada o Checkpoint",
@@ -282,7 +280,6 @@
     "Text which is appended to all prompts. The {prompt} placeholder can be used to wrap prompts.": "Texto que se adiciona a todos os Prompts. O marcador {prompt} pode ser usado para envolver os prompts",
     "Text which is common to all regions": "Texto comum para todas as Regiões",
     "Textual description of things to avoid in generated images.": "Descrição textual das coisas a rejeitar na geração de imagens",
-    "The ControlNet model is not installed": "O modelo ControlNet não está instalado",
     "The LoRA '{lora}' used by style '{style}' is not available on the server": "O LoRA '{lora}' usado pelo Estilo '{style}' não está disponível no servidor",
     "The LoRA file is not installed on the server.": "O arquivo de LoRA não está instalado no servidor",
     "The NSFW filter is a basic tool to exclude explicit content from generated images. It is NOT a guarantee and may not catch all inappropriate content. Please use responsibly and always review the generated images.": "O filtro NSFW é uma ferramenta básica para excluir conteúdo explícito das imagens geradas. NÃO é uma garantia e pode não detectar todo o conteúdo inapropriado. Use-o de maneira responsável e revise sempre as imagens geradas.",
@@ -293,7 +290,6 @@
     "The login data is incorrect, please sign in again.": "Os dados de inicio de sessão são incorretos, por favor, tente novamente",
     "The sampling strategy and scheduler": "Estratégia de Sampling y Scheduler",
     "The seed controls the random part of the output. The same seed value will always produce the same result.": "A semente controla a parte aleatória da saída. O mesmo valor de semente, produz sempre o mesmo resultado.",
-    "The server is missing the IP-Adapter model": "O servidor não tem o modelo de IP-Adapter",
     "The tile/unblur control model is not installed.": "O modelo de controle Tile/Unblur não está instalado.",
     "This LoRA is usually added automatically by a Sampler or Control Layer when needed.\\nIt is not required to add it manually here.": "Este LoRA se adiciona automaticamente por um Sampler ou Camada de Controle quando é necessário. \\nNão é necessário adicioná-lo manualmente aqui.",
     "This has a large impact on which kind of content will be generated. To install additional checkpoints, place them into [ComfyUI]/models/checkpoints.": "Isto tem um grande impacto no tipo de conteúdo que será gerado. Para instalar Checkpoints adicionais, coloque-os em [ComfyUI]/models/checkpoints.",
@@ -628,6 +624,12 @@
     "Show Preview Reel": null,
     "Generating image.": null,
     "Canvas content is ignored.": null,
-    "Lower the strength, create a selection, or switch to Edit mode to modify existing content.": null
+    "Lower the strength, create a selection, or switch to Edit mode to modify existing content.": null,
+    "Photography and Artwork, ease of use": null,
+    "The Control model is not installed": null,
+    "Powerful model with strong knowledge of styles and aesthetic diversity.": null,
+    "Character": null,
+    "Krea 2 models": null,
+    "Anime, digital art and photo, control and diversity": null
   }
 }
