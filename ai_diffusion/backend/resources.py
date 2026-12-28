@@ -13,7 +13,7 @@ from typing import Any, NamedTuple
 version = "2.1.0"
 
 comfy_url = "https://github.com/comfyanonymous/ComfyUI"
-comfy_version = "237920dcce5b5c100e91789f9058c486ceeb60cc"
+comfy_version = "cf82f2ac9899a04303c1b7cdbbfb17e5c74d0733"
 
 
 class CustomNode(NamedTuple):
@@ -43,14 +43,14 @@ required_custom_nodes = [
         "External Tooling Nodes",
         "comfyui-tooling-nodes",
         "https://github.com/Acly/comfyui-tooling-nodes",
-        "c98cd883deef6b0db1f6f87f146c45a4c57dfccf",
+        "bd00260ec79f0342f9f45caf042047342f4bb8a4",
         ["ETN_LoadImageCache", "ETN_SaveImageCache", "ETN_Translate"],
     ),
     CustomNode(
         "Inpaint Nodes",
         "comfyui-inpaint-nodes",
         "https://github.com/Acly/comfyui-inpaint-nodes",
-        "c0801942cf3c1ccdd5d56cf338d8b2b479572999",
+        "0c2e997dec75ef1871c594bcd4662640375d9d09",
         [
             "INPAINT_LoadFooocusInpaint",
             "INPAINT_ShrinkMask",
