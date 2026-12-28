@@ -51,6 +51,59 @@ def test_image_mask():
     assert img.pixel(1, 1) == 123
 
 
+def test_mask_row_runs():
+    image = QImage(7, 6, QImage.Format.Format_Grayscale8)
+    image.fill(128)
+    # Give each row different padding, then vary pixels outside the crop.
+    bits = image.bits()
+    assert bits is not None
+    bits.setsize(image.sizeInBytes())
+    for y in range(image.height()):
+        bits[y * image.bytesPerLine() + 7] = bytes([y])
+    assert list(Image(image).mask_row_runs(Bounds(0, 0, 7, 6))) == [(6, b"\x80" * 7)]
+    for y in range(image.height()):
+        image.setPixel(0, y, qRgba(y, y, y, 255))
+    image.setPixel(3, 3, qRgba(127, 127, 127, 255))
+    area = Bounds(2, 1, 3, 5)
+    expected = [(2, b"\x80" * 3), (1, b"\x80\x7f\x80"), (2, b"\x80" * 3)]
+    for mask in (Image(image), Image(image.convertToFormat(QImage.Format.Format_RGB32))):
+        assert list(mask.mask_row_runs(area)) == expected
+
+
+def test_mask_row_runs_aligned():
+    # The scan starts one row in and ends before the last row of the image.
+    image = QImage(4096, 2050, QImage.Format.Format_Grayscale8)
+    image.fill(128)
+    image.setPixel(0, 0, 0)
+    image.setPixel(0, 2049, 0)
+    area = Bounds(0, 1, 4096, 2048)
+    mask = Image(image)
+    row = b"\x80" * area.width
+    assert list(mask.mask_row_runs(area)) == [(area.height, row)]
+    image.setPixel(4095, 1025, qRgba(127, 127, 127, 255))
+    assert list(mask.mask_row_runs(area)) == [
+        (1024, row),
+        (1, row[:-1] + b"\x7f"),
+        (1023, row),
+    ]
+    image.setPixel(4095, 1025, qRgba(128, 128, 128, 255))
+    image.setPixel(4095, 2048, 0)
+    assert list(mask.mask_row_runs(area))[-1] == (1, row[:-1] + b"\0")
+
+
+def test_mask_row_runs_bounds():
+    image = Image.from_packed_bytes(QByteArray(bytes(range(32))), Extent(4, 8), 1)
+    runs = image.mask_row_runs
+    assert list(runs(Bounds(0, 0, 4, 4), sample_radius=5)) == [(1, bytes(range(4)))]
+    assert list(runs(Bounds(1, 3, 2, 2), sample_radius=2)) == [(1, b"\x0d\x0e")]
+    assert list(runs(Bounds(-1, -1, 3, 3))) == [(1, b"\x00\x01"), (1, b"\x04\x05")]
+    assert list(runs(Bounds(2, 7, 5, 3), sample_radius=3)) == [(1, b"\x1e\x1f")]
+    assert list(runs(Bounds(4, 0, 1, 8))) == []
+    assert list(runs(Bounds(0, 8, 4, 1), sample_radius=1)) == []
+    with pytest.raises(ValueError):
+        list(runs(Bounds(0, 0, 4, 8), sample_radius=-1))
+
+
 def test_base64():
     img = create_test_image(15, 21)
     encoded = img.to_base64()

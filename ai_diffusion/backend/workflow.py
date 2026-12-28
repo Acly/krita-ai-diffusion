@@ -47,6 +47,7 @@ from .comfy_workflow import (
     Input,
     Output,
 )
+from .mask import mask_covers_reference
 from .resolution import ScaledExtent, ScaleMode, TileLayout, get_inpaint_reference
 from .resources import Arch, ControlMode, ResourceId, ResourceKind, UpscalerName
 
@@ -1055,7 +1056,8 @@ def inpaint(
 
     in_image = w.load_image(ensure(images.initial_image), alpha=models.arch.supports_alpha)
     in_image = scale_to_initial(extent, w, in_image, models)
-    in_mask = w.load_mask(ensure(images.hires_mask))
+    mask = ensure(images.hires_mask)
+    in_mask = w.load_mask(mask)
     inpaint_mask = apply_grow_feather(w, in_mask, params)
     cropped_mask = w.crop_mask(inpaint_mask, target_bounds)
     inpaint_mask = scale_to_initial(extent, w, inpaint_mask, models, is_mask=True)
@@ -1148,8 +1150,11 @@ def inpaint(
             model, prompt_up, latent, models.arch, **sampler_params
         )
         out_image = vae_decode(w, vae, out_latent, checkpoint.tiled_vae)
-        input_cropped = w.crop_image(in_image, initial_bounds)
-        out_image = w.color_match(out_image, input_cropped, upscale_mask, misc.color_match)
+        if misc.color_match > 0 and not mask_covers_reference(
+            mask, params, initial_bounds.extent, crop_upscale_extent, target=upscale_extent.desired
+        ):
+            input_cropped = w.crop_image(in_image, initial_bounds)
+            out_image = w.color_match(out_image, input_cropped, upscale_mask, misc.color_match)
         out_image = scale_to_target(upscale_extent, w, out_image, models)
     else:
         desired_bounds = extent.convert(target_bounds, "target", "desired")
@@ -1158,7 +1163,8 @@ def inpaint(
             desired_extent, desired_extent, desired_extent, target_bounds.extent
         )
         out_image = vae_decode(w, vae, out_latent, checkpoint.tiled_vae)
-        out_image = w.color_match(out_image, in_image, inpaint_mask, misc.color_match)
+        if misc.color_match > 0 and not mask_covers_reference(mask, params, extent.initial):
+            out_image = w.color_match(out_image, in_image, inpaint_mask, misc.color_match)
         out_image = scale(
             extent.initial, extent.desired, extent.refinement_scaling, w, out_image, models
         )
@@ -1222,7 +1228,8 @@ def refine_region(
 
     in_image = w.load_image(ensure(images.initial_image), alpha=models.arch.supports_alpha)
     in_image = scale_to_initial(extent, w, in_image, models)
-    in_mask = w.load_mask(ensure(images.hires_mask))
+    mask = ensure(images.hires_mask)
+    in_mask = w.load_mask(mask)
     in_mask = apply_grow_feather(w, in_mask, inpaint)
     initial_mask = scale_to_initial(extent, w, in_mask, models, is_mask=True)
 
@@ -1248,7 +1255,10 @@ def refine_region(
     out_image = scale_refine_and_decode(
         extent, w, cond, sampling, out_latent, model_orig, clip, vae, models, checkpoint.tiled_vae
     )
-    out_image = w.color_match(out_image, in_image, initial_mask, misc.color_match)
+    if misc.color_match > 0 and not mask_covers_reference(
+        mask, inpaint, extent.initial, target=extent.desired
+    ):
+        out_image = w.color_match(out_image, in_image, initial_mask, misc.color_match)
     out_image = w.nsfw_filter(out_image, sensitivity=misc.nsfw_filter)
     out_image = scale_to_target(extent, w, out_image, models)
     if extent.target != inpaint.target_bounds.extent:

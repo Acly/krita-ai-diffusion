@@ -3,6 +3,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from krita import Document, Selection
+from PyQt6.QtCore import QByteArray
 from PyQt6.QtGui import QImage
 
 from ai_diffusion.backend import workflow
@@ -25,10 +27,13 @@ from ai_diffusion.backend.client import CheckpointInfo, Client, ClientEvent, Cli
 from ai_diffusion.backend.cloud_client import CloudClient
 from ai_diffusion.backend.comfy_client import ComfyClient
 from ai_diffusion.backend.comfy_workflow import ComfyWorkflow
-from ai_diffusion.backend.resources import ControlMode, ResourceKind, resource_id
+from ai_diffusion.backend.mask import mask_covers_reference
+from ai_diffusion.backend.resources import ControlMode, ResourceKind, UpscalerName, resource_id
 from ai_diffusion.backend.workflow import detect_inpaint
+from ai_diffusion.document import KritaDocument, SelectionModifiers
 from ai_diffusion.files import File, FileCollection, FileLibrary, FileSource
-from ai_diffusion.image import Bounds, Extent, Image, Mask
+from ai_diffusion.image import BlendMode, Bounds, Extent, Image, Mask
+from ai_diffusion.model import model
 from ai_diffusion.pose import Pose
 from ai_diffusion.settings import PerformanceSettings
 from ai_diffusion.style import Arch, Style
@@ -342,6 +347,161 @@ def test_generate(qtapp, client, extent: Extent):
     job = create(WorkflowKind.generate, client, canvas=extent, cond=prompt)
     result = run_and_save(qtapp, client, job, f"test_generate_{extent.width}x{extent.height}")
     assert result.extent == extent
+
+
+def _check_color_match(
+    canvas: Image,
+    mask: Mask,
+    kind: WorkflowKind,
+    strength: float,
+    passes: int,
+    expected: bool,
+    grow=0,
+    feather=0,
+):
+    models = ClientModels()
+    models.checkpoints = {"CP": CheckpointInfo("CP", Arch.sd15)}
+    upscaler = UpscalerName.fast_2x
+    models.resources[resource_id(ResourceKind.upscaler, Arch.all, upscaler)] = upscaler.value
+    style = Style(Path("default.json"))
+    style.checkpoints = ["CP"]
+    style.preferred_resolution = 320
+    job = workflow.prepare(
+        kind,
+        canvas,
+        ConditioningInput("ship"),
+        style,
+        seed=1,
+        models=models,
+        files=FileLibrary(FileCollection(), FileCollection()),
+        perf=default_perf,
+        mask=mask,
+        strength=strength,
+        inpaint=InpaintParams(InpaintMode.fill, mask.bounds, grow=grow, feather=feather),
+    )
+    for request in (job, WorkflowInput.from_dict(job.to_dict())):
+        assert request.color_match == 1.0
+        graph = workflow.create(request, models)
+        assert len(list(graph.find("SamplerCustomAdvanced"))) == passes
+        matches = [node.input("strength") for node in graph.find("INPAINT_ColorMatch")]
+        assert matches == ([1.0] if expected else [])
+
+
+@pytest.mark.parametrize("partial", [False, True])
+@pytest.mark.parametrize(
+    "kind, strength, passes",
+    [
+        (WorkflowKind.inpaint, 1.0, 2),
+        (WorkflowKind.refine_region, 0.6, 1),
+        (WorkflowKind.refine_region, 0.7, 2),
+    ],
+)
+def test_color_match_region(kind, strength, passes, partial):
+    doc = Document()
+    document = KritaDocument(doc, None)
+    layer = document.layers.active
+    canvas = layer.get_pixels()
+    selection = Selection()
+    selection.setPixelData(QByteArray(b"\xff" * canvas.extent.pixel_count), 0, 0, *canvas.extent)
+    doc.setSelection(selection)
+    assert document.create_mask_from_selection(SelectionModifiers()) == (None, None)
+    if partial:
+        border = Image.create(Extent(16, canvas.height), fill=0)
+        canvas.draw_image(border, blend=BlendMode.replace)
+        layer.write_pixels(canvas)
+    mask = model.get_region_inpaint_mask(layer, canvas.extent)
+    _check_color_match(canvas, mask, kind, strength, passes, expected=partial)
+
+
+@pytest.mark.parametrize("gray, covered", [(127, False), (128, True), (255, True)])
+def test_color_match_threshold(gray, covered):
+    bounds = Bounds(0, 0, 9, 7)
+    data = QByteArray(b"\xff" * (bounds.area - 1) + bytes([gray]))
+    mask = Mask(bounds, data).to_image(bounds.extent)
+    params = InpaintParams(InpaintMode.fill, bounds)
+    assert mask_covers_reference(mask, params, bounds.extent) == covered
+    # A lone unmasked sample can disappear when resampled to the reference.
+    assert mask_covers_reference(mask, params, Extent(3, 3))
+
+
+def test_color_match_resized_masks():
+    # The crop scales to [0, 255]. Resizing it again to one pixel gives exactly 0.5.
+    bounds = Bounds(1, 0, 4, 1)
+    mask = Image.from_packed_bytes(QByteArray(b"\xff\0\0\xff\xff\0"), Extent(6, 1), 1)
+    params = InpaintParams(InpaintMode.fill, bounds)
+    one, two = Extent(1, 1), Extent(2, 1)
+    assert not mask_covers_reference(mask, params, two, two, target=two)
+    assert mask_covers_reference(mask, params, one, two, target=two)
+    assert mask_covers_reference(mask, params, two, two, target=one)
+
+
+@pytest.mark.parametrize(
+    "kind, strength, column, gray, expected",
+    [
+        (WorkflowKind.inpaint, 1.0, 3, 0, False),  # Only the reference loses the gap.
+        (WorkflowKind.refine_region, 0.7, 2, 110, False),  # Only the target loses it.
+        (WorkflowKind.refine_region, 0.7, 2, 0, True),
+    ],
+)
+def test_color_match_two_pass_resize(kind, strength, column, gray, expected):
+    canvas = Image.create(Extent(512, 512), fill=0xFF808080)
+    row = bytearray(b"\xff" * canvas.width)
+    row[column] = gray
+    mask = Mask(Bounds.from_extent(canvas.extent), QByteArray(bytes(row) * canvas.height))
+    _check_color_match(canvas, mask, kind, strength, 2, expected)
+
+
+def test_color_match_grow_and_feather():
+    bounds = Bounds(0, 0, 7, 7)
+    data = bytearray(49)
+    data[24] = 1  # ExpandMask grows even a barely nonzero sample.
+    mask = Mask(bounds, QByteArray(bytes(data))).to_image()
+    params = InpaintParams(InpaintMode.fill, bounds, grow=3)
+    assert mask_covers_reference(mask, params, bounds.extent)
+
+    # A one-pixel frame remains. The reflected 3x3 box leaves the corners
+    # under 0.5, but the broader linear kernel covers them.
+    params.grow = 2
+    params.feather = 2
+    assert not mask_covers_reference(mask, params, bounds.extent)
+    params.feather = 7
+    assert mask_covers_reference(mask, params, bounds.extent)
+
+
+@pytest.mark.parametrize("grow, expected", [(0, True), (16, False)])
+def test_color_match_feather_before_crop(grow, expected):
+    canvas = Image.create(Extent(512, 512), fill=0xFF808080)
+    target = Bounds(32, 48, 256, 256)
+    mask = Mask.rectangle(Bounds.from_extent(target.extent), target)
+    # The crop is opaque, but feather can mix in pixels outside its corners.
+    _check_color_match(canvas, mask, WorkflowKind.inpaint, 1.0, 2, expected, grow, feather=31)
+
+
+@pytest.mark.parametrize("grow, feather, expected", [(4, 3, False), (3, 3, True), (3, 7, False)])
+def test_color_match_refine_grow(grow, feather, expected):
+    canvas = Image.create(Extent(320, 320), fill=0xFF808080)
+    mask = Mask.rectangle(Bounds(4, 4, 312, 312), Bounds.from_extent(canvas.extent))
+    _check_color_match(canvas, mask, WorkflowKind.refine_region, 0.6, 1, expected, grow, feather)
+
+
+@pytest.mark.parametrize(
+    "size, target, border, grow, passes, expected",
+    [
+        (320, Bounds(0, 0, 320, 320), 0, 0, 1, False),
+        (320, Bounds(0, 0, 320, 320), 4, 4, 1, False),
+        (320, Bounds(0, 0, 320, 320), 4, 3, 1, True),
+        # Only the second pass limits the reference to the cropped target.
+        (320, Bounds(32, 48, 256, 256), 0, 0, 1, True),
+        (512, Bounds(32, 48, 256, 256), 0, 0, 2, False),
+        (512, Bounds(32, 48, 256, 256), 4, 4, 2, False),
+        (512, Bounds(32, 48, 256, 256), 4, 2, 2, True),
+    ],
+)
+def test_color_match_inpaint(size, target, border, grow, passes, expected):
+    canvas = Image.create(Extent(size, size), fill=0xFF808080)
+    side = target.width - 2 * border
+    mask = Mask.rectangle(Bounds(border, border, side, side), target)
+    _check_color_match(canvas, mask, WorkflowKind.inpaint, 1.0, passes, expected, grow)
 
 
 def test_inpaint(qtapp, client):

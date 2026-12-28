@@ -1,14 +1,17 @@
 from __future__ import annotations
 
+import ctypes
 import struct
 import zlib
 from collections.abc import Callable, Iterable
 from enum import Enum
+from functools import lru_cache, partial
 from math import sqrt
 from pathlib import Path
+from queue import SimpleQueue
 from typing import TYPE_CHECKING, Any, NamedTuple, SupportsIndex, cast
 
-from PyQt6.QtCore import QBuffer, QByteArray, QFile, QIODevice, QRect, QSize, Qt
+from PyQt6.QtCore import QBuffer, QByteArray, QFile, QIODevice, QRect, QSize, Qt, QThreadPool
 from PyQt6.QtGui import (
     QColorSpace,
     QIcon,
@@ -25,7 +28,7 @@ from PyQt6.QtGui import (
     qRgba,
 )
 
-from .platform_tools import is_linux
+from .platform_tools import is_linux, is_windows
 from .settings import ImageFileFormat, settings
 from .util import clamp, ensure
 from .util import client_logger as log
@@ -295,6 +298,48 @@ class Bounds(NamedTuple):
 
 def extent_equal(a: QImage, b: QImage):
     return a.width() == b.width() and a.height() == b.height()
+
+
+@lru_cache(maxsize=1)
+def _load_memcmp():
+    try:
+        compare = ctypes.CDLL("ucrtbase" if is_windows else None).memcmp
+        compare.argtypes = (ctypes.c_void_p, ctypes.c_void_p, ctypes.c_size_t)
+        compare.restype = ctypes.c_int
+        return compare
+    except (OSError, AttributeError):
+        return None
+
+
+def _identical_mask_rows(image: QImage, bounds: Bounds):
+    # Compare each scanline to its predecessor, including across strip boundaries.
+    # ctypes releases the GIL, so Qt's idle threads can scan large masks in parallel.
+    compare = _load_memcmp()
+    pool = QThreadPool.globalInstance()
+    if compare is None or pool is None:
+        return False
+
+    stride = image.bytesPerLine()
+    # Use at most four idle workers plus the calling thread.
+    step = ((bounds.height - 1 + 4) // 5) * stride
+    end = (bounds.y + bounds.height) * stride
+    assert bounds.x == 0 and bounds.width == stride and end <= image.sizeInBytes()
+    starts = range((bounds.y + 1) * stride, end, step)
+    results = SimpleQueue[bool]()
+
+    def check(start: int):
+        try:
+            ptr = int(ensure(image.constBits())) + start
+            same = compare(ptr - stride, ptr, min(step, end - start)) == 0
+        except Exception:
+            same = False  # Fall back to per-row comparison.
+        results.put(same)
+
+    for start in starts[1:]:
+        if not pool.tryStart(partial(check, start)):
+            check(start)
+    check(starts[0])
+    return sum(results.get() for _ in starts) == len(starts)
 
 
 _qt_supports_webp: bool | None = None
@@ -588,6 +633,54 @@ class Image:
         avg = Image.scale(self, Extent(1, 1)).pixel(0, 0)
         avg = avg[0] if isinstance(avg, tuple) else avg
         return avg / 255
+
+    def to_grayscale(self):
+        if self.is_mask:
+            return self
+        return Image(self._qimage.convertToFormat(QImage.Format.Format_Grayscale8))
+
+    def mask_row_runs(self, bounds: Bounds, *, sample_radius=0):
+        if sample_radius < 0:
+            raise ValueError("sample_radius must be non-negative")
+        bounds = Bounds.restrict(bounds, Bounds.from_extent(self.extent))
+        if bounds.is_zero:
+            return
+
+        image = QImage(self.to_grayscale()._qimage)
+        bits = ensure(image.constBits(), "Accessing data of invalid image")
+        data = memoryview(cast("Buffer", bits.asarray(image.sizeInBytes())))
+        stride = image.bytesPerLine()
+        width = bounds.width
+        pos = bounds.y * stride + bounds.x
+        end = pos + bounds.height * stride
+        if sample_radius:
+            # Pick one row within reach of each strip, including the last short strip.
+            radius = sample_radius * stride
+            last = max(pos, end - stride - radius)
+            for start in range(pos, end, 2 * radius + stride):
+                offset = min(start + radius, last)
+                yield 1, data[offset : offset + width].tobytes()
+            return
+
+        contiguous = bounds.x == 0 and width == stride
+        if contiguous and bounds.height >= 256 and end - pos >= 8 * 1024 * 1024:
+            if _identical_mask_rows(image, bounds):
+                yield bounds.height, data[pos : pos + width].tobytes()
+                return
+
+        # Exclude pixels outside the crop and any uninitialized Qt scanline padding.
+        while pos < end:
+            start = pos
+            row = data[pos : pos + width].tobytes()
+            pos += stride
+            if contiguous and pos < end and row.startswith(data[pos : pos + width]):
+                block = row * min(256, max(1, 128 * 1024 // stride), (end - pos) // stride)
+                step = len(block)
+                while pos < end and block.startswith(data[pos : min(pos + step, end)]):
+                    pos = min(pos + step, end)
+            while pos < end and row.startswith(data[pos : pos + width]):
+                pos += stride
+            yield (pos - start) // stride, row
 
     @property
     def data(self):
