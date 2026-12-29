@@ -26,7 +26,7 @@ The main goals of this project are:
 * **Inpainting**: Use selections for generative fill, expand, to add or remove objects
 * **Live Painting**: Let AI interpret your canvas in real time for immediate feedback. [Watch Video](https://youtu.be/AF2VyqSApjA?si=Ve5uQJWcNOATtABU)
 * **Upscaling**: Upscale and enrich images to 4k, 8k and beyond without running out of memory.
-* **Diffusion Models**: Flux 2, Z-Image, Stable Diffusion 1.5, XL, Illustrious
+* **Diffusion Models**: Krea 2, Flux 2, Z-Image, Stable Diffusion XL, Illustrious
 * **Edit Models**: Make modifications to images via text instructions
 * **ControlNet**: Scribble, Line art, Canny edge, Pose, Depth, Normals, Segmentation, +more
 * **IP-Adapter**: Reference images, Style and composition transfer, Face swap
@@ -121,9 +121,3 @@ _Control layers: Scribble, Line art, Depth map, Pose_
 ![Line art control layer](media/control-line-screen.png)
 ![Depth map control layer](media/control-depth-screen.png)
 ![Pose control layer](media/control-pose-screen.png)
-
-## Technology
-
-* Image generation: [Stable Diffusion](https://github.com/Stability-AI/generative-models), [Flux](https://blackforestlabs.ai/)
-* Diffusion backend: [ComfyUI](https://github.com/comfyanonymous/ComfyUI)
-* Inpainting: [ControlNet](https://github.com/lllyasviel/ControlNet), [IP-Adapter](https://github.com/tencent-ailab/IP-Adapter)

@@ -19,11 +19,11 @@ The plugin supports:
 * [Flux 1](#flux-1)
 * [Flux 2](#flux-2)
 * [Z-Image](#z-image)
+* [Krea 2](#krea-2)
 
 The following base models have limited support:
 * <ExternalLink href="https://github.com/Acly/krita-ai-diffusion/discussions/2477">Anima</ExternalLink>
 * <ExternalLink href="https://github.com/Acly/krita-ai-diffusion/discussions/2691">MOSS Image</ExternalLink>
-* <ExternalLink href="https://github.com/Acly/krita-ai-diffusion/discussions/2547">Krea 2</ExternalLink>
 * <ExternalLink href="https://github.com/Acly/krita-ai-diffusion/discussions/2081">Qwen Image</ExternalLink>
 * <ExternalLink href="https://github.com/Acly/krita-ai-diffusion/discussions/2625">Qwen Image 2.1</ExternalLink>
 
@@ -117,6 +117,17 @@ photographic content. It can produce a much wider variety of styles, but
 images are less consistent and generation time is much slower. You can
 [download it manually](https://huggingface.co/Comfy-Org/z_image/blob/main/split_files/diffusion_models/z_image_bf16.safetensors)
 if you want to experiment.
+
+### Krea 2
+
+<ExternalLink href="https://www.krea.ai/krea-2">Krea 2</ExternalLink> is a powerful diffusion model with strong knowledge of styles and aesthetic
+diversity. It produces high-quality images with good prompt understanding, but
+requires a more powerful GPU and is slower than smaller models like Flux 2 Klein.
+Inpainting and control layers are supported through matching LoRA extensions.
+
+The installer offers two variants: **Krea 2 Turbo**, which is tuned for
+photography and artwork with ease of use, and <ExternalLink href="https://huggingface.co/lodestones/Kroma">Kroma</ExternalLink>, which targets anime,
+digital art and photography with more control and diversity.
 
 ## Installation
 
