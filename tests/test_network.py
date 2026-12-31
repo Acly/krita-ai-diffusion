@@ -8,7 +8,7 @@ import socket
 
 import pytest
 from aiohttp import web
-from PyQt5.QtCore import QByteArray
+from PyQt6.QtCore import QByteArray
 
 from ai_diffusion.backend.network import NetworkError, RequestManager
 

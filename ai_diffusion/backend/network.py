@@ -328,7 +328,7 @@ class _SocketPutRequest:
 
         self._fail(
             NetworkError(
-                int(QNetworkReply.NetworkError.RemoteHostClosedError),
+                QNetworkReply.NetworkError.RemoteHostClosedError,
                 "Connection closed before response was received",
                 self._url.toString(),
             )
@@ -344,7 +344,7 @@ class _SocketPutRequest:
 
         self._fail(
             NetworkError(
-                int(QNetworkReply.NetworkError.NetworkSessionFailedError),
+                QNetworkReply.NetworkError.NetworkSessionFailedError,
                 self._socket.errorString(),
                 self._url.toString(),
             )
@@ -356,7 +356,7 @@ class _SocketPutRequest:
         error_text = "; ".join(error.errorString() for error in errors) or "SSL handshake failed"
         self._fail(
             NetworkError(
-                int(QNetworkReply.NetworkError.SslHandshakeFailedError),
+                QNetworkReply.NetworkError.SslHandshakeFailedError,
                 error_text,
                 self._url.toString(),
             )
@@ -384,7 +384,7 @@ class _SocketPutRequest:
         msg = data.decode("utf-8", errors="replace") if data else f"HTTP {status}"
         self._fail(
             NetworkError(
-                int(QNetworkReply.NetworkError.UnknownServerError),
+                QNetworkReply.NetworkError.UnknownServerError,
                 msg,
                 self._url.toString(),
                 status,
